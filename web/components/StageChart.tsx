@@ -13,12 +13,20 @@ import {
   type Time,
 } from "lightweight-charts";
 import type { Series } from "@/lib/data";
+import { bollinger, ema, macd, rsi, sma, type IndicatorSettings, type Num } from "@/lib/indicators";
+
+/** Extra chart height for each oscillator pane (RSI, MACD). */
+export const OSC_PANE_PX = 130;
+
+export function oscillatorCount(ind?: IndicatorSettings): number {
+  return ind ? Number(ind.rsi.on) + Number(ind.macd.on) : 0;
+}
 
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export default function StageChart({ data }: { data: Series }) {
+export default function StageChart({ data, ind }: { data: Series; ind?: IndicatorSettings }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -111,23 +119,87 @@ export default function StageChart({ data }: { data: Series }) {
       }),
     );
 
+    // RS line takes the colour of the week's stage.
+    const stageColors: Record<number, string> = { 1: cssVar("--s1"), 2: up, 3: cssVar("--s3"), 4: down };
     const rs = chart.addSeries(
       LineSeries,
-      { color: cssVar("--text"), lineWidth: 1, priceLineVisible: false, title: "RS" },
+      { color: cssVar("--text"), lineWidth: 2, priceLineVisible: false, title: "RS" },
       2,
     );
-    rs.setData(times.flatMap((time, i) => (data.rs[i] === null ? [] : [{ time, value: data.rs[i] as number }])));
+    rs.setData(
+      times.flatMap((time, i) => {
+        const v = data.rs[i];
+        if (v === null) return [];
+        const st = data.st[i];
+        return [st ? { time, value: v, color: stageColors[st] } : { time, value: v }];
+      }),
+    );
     rs.createPriceLine({ price: 0, color: text, lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false, title: "" });
 
+    // Optional indicators chosen by the viewer.
+    const line = (values: Num[], color: string, title: string, pane = 0, width: 1 | 2 = 1, style = LineStyle.Solid) => {
+      const s = chart.addSeries(
+        LineSeries,
+        { color, lineWidth: width, lineStyle: style, priceLineVisible: false, lastValueVisible: false, title },
+        pane,
+      );
+      s.setData(times.flatMap((time, i) => (values[i] === null ? [] : [{ time, value: values[i] as number }])));
+      return s;
+    };
+    if (ind?.sma.on) line(sma(data.c, ind.sma.n), cssVar("--ind-sma"), `SMA${ind.sma.n}`, 0, 2);
+    if (ind?.ema.on) line(ema(data.c, ind.ema.n), cssVar("--ind-ema"), `EMA${ind.ema.n}`, 0, 2);
+    if (ind?.bb.on) {
+      const bb = bollinger(data.c, ind.bb.n, ind.bb.k);
+      const c = cssVar("--ind-bb");
+      line(bb.up, c, `BB${ind.bb.n}`);
+      line(bb.mid, c, "", 0, 1, LineStyle.Dotted);
+      line(bb.lo, c, "");
+    }
+    let nextPane = 3;
+    if (ind?.rsi.on) {
+      const s = line(rsi(data.c, ind.rsi.n), cssVar("--ind-sma"), `RSI${ind.rsi.n}`, nextPane);
+      for (const price of [70, 30])
+        s.createPriceLine({ price, color: text, lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false, title: "" });
+      nextPane += 1;
+    }
+    if (ind?.macd.on) {
+      const m = macd(data.c, ind.macd.fast, ind.macd.slow, ind.macd.signal);
+      const hist = chart.addSeries(
+        HistogramSeries,
+        { priceLineVisible: false, lastValueVisible: false, title: "" },
+        nextPane,
+      );
+      hist.setData(
+        times.flatMap((time, i) => {
+          const v = m.hist[i];
+          return v === null ? [] : [{ time, value: v, color: v >= 0 ? tints[2] : tints[4] }];
+        }),
+      );
+      line(m.line, cssVar("--accent"), `MACD ${ind.macd.fast},${ind.macd.slow},${ind.macd.signal}`, nextPane);
+      line(m.signal, cssVar("--ind-ema"), "Signal", nextPane);
+      nextPane += 1;
+    }
+
+    // Stretch factors (not pixel heights) so the split survives the auto-resize
+    // that follows when oscillator panes make the chart taller.
     const panes = chart.panes();
-    const h = el.clientHeight || 560;
-    panes[0]?.setHeight(Math.round(h * 0.6));
-    panes[1]?.setHeight(Math.round(h * 0.18));
-    panes[2]?.setHeight(Math.round(h * 0.22));
+    const extra = (nextPane - 3) * OSC_PANE_PX;
+    const base = Math.max((el.clientHeight || 560 + extra) - extra, 300);
+    panes[0]?.setStretchFactor(base * 0.6);
+    panes[1]?.setStretchFactor(base * 0.18);
+    panes[2]?.setStretchFactor(base * 0.22);
+    for (let p = 3; p < nextPane; p++) panes[p]?.setStretchFactor(OSC_PANE_PX);
     chart.timeScale().fitContent();
 
     return () => chart.remove();
-  }, [data]);
+  }, [data, ind]);
 
-  return <div ref={ref} className="chart" />;
+  const extra = oscillatorCount(ind) * OSC_PANE_PX;
+  return (
+    <div
+      ref={ref}
+      className="chart"
+      style={extra ? { height: `calc(var(--chart-base) + ${extra}px)` } : undefined}
+    />
+  );
 }
