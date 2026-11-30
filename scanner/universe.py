@@ -64,5 +64,20 @@ def filter_common(nasdaq: pd.DataFrame, other: pd.DataFrame) -> pd.DataFrame:
     return allc.drop_duplicates("symbol").sort_values("symbol").reset_index(drop=True)
 
 
+def filter_etf(nasdaq: pd.DataFrame, other: pd.DataFrame) -> pd.DataFrame:
+    """Return columns symbol, name, exchange for exchange-traded funds on any US exchange."""
+    n = nasdaq[(nasdaq["Test Issue"] == "N") & (nasdaq["ETF"] == "Y")]
+    n = pd.DataFrame({"symbol": n["Symbol"], "name": n["Security Name"], "exchange": "NASDAQ"})
+    o = other[(other["Test Issue"] == "N") & (other["ETF"] == "Y")]
+    codes = {"N": "NYSE", "A": "NYSE American", "P": "NYSE Arca", "Z": "Cboe BZX", "V": "IEX"}
+    o = pd.DataFrame(
+        {"symbol": o["ACT Symbol"], "name": o["Security Name"], "exchange": o["Exchange"].map(codes).fillna("")}
+    )
+    allc = pd.concat([n, o], ignore_index=True)
+    allc = allc[~allc["symbol"].str.contains(r"[\$\^]", regex=True)]
+    allc["symbol"] = allc["symbol"].map(to_yahoo)
+    return allc.drop_duplicates("symbol").sort_values("symbol").reset_index(drop=True)
+
+
 def load_universe() -> pd.DataFrame:
     return filter_common(_read(NASDAQ_URL), _read(OTHER_URL))

@@ -108,6 +108,49 @@ tbody tr:hover { background: var(--bg); }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12px; padding: 8px 12px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 
+/* Stock page: tabs, indicator picker, TradingView widgets */
+:root { --ind-sma: #8b3fc4; --ind-ema: #d0661a; --ind-bb: #7a7a72; }
+.chart { --chart-base: 560px; }
+.panel > .tradingview-widget-container { --tv-chart-h: 640px; }
+@media (prefers-color-scheme: dark) {
+  :root { --ind-sma: #c08cf0; --ind-ema: #f0a060; --ind-bb: #a9a89f; }
+}
+@media (max-width: 640px) {
+  .chart { --chart-base: 460px; }
+  .panel > .tradingview-widget-container { --tv-chart-h: 520px; }
+}
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 12px 0 8px; border-bottom: 1px solid var(--border); }
+.tabs button {
+  font: inherit; color: var(--muted); background: none; border: none; cursor: pointer;
+  padding: 8px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tabs button.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.indpick { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.indpick .lbl { color: var(--muted); font-size: 12px; }
+.indpick label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
+.indpick i { display: inline-block; width: 10px; height: 3px; border-radius: 1px; }
+.indpick input[type="number"] {
+  width: 52px; font: inherit; font-size: 12px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px;
+}
+.stagegrid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; margin: 12px 0; align-items: start; }
+@media (max-width: 900px) { .stagegrid { grid-template-columns: minmax(0, 1fr); } }
+.stagegrid .facts { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stagecard { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; border-left: 6px solid var(--border); }
+.stagehead { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+.stagename { font-size: 28px; font-weight: 700; line-height: 1.1; }
+.stagename span { font-size: 16px; font-weight: 600; margin-left: 8px; }
+.whylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.whylist li { display: flex; gap: 8px; }
+.whylist li i { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; }
+.checks td { padding: 5px 6px; white-space: normal; }
+.checks tr:last-child td { border-bottom: 0; }
+.checks td:last-child { white-space: nowrap; }
+.checks td:first-child { width: 20px; text-align: center; font-weight: 700; }
+.checks .ok { color: var(--s2); } .checks .bad { color: var(--s4); } .checks .na { color: var(--muted); }
+.tvinfo { margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); }
+.tvinfo .panel, .panel:has(> .tradingview-widget-container) { overflow: hidden; }
+
 .empty { padding: 24px; color: var(--muted); text-align: center; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
 
@@ -143,3 +186,9 @@ tbody tr:hover { background: var(--bg); }
 .calc .out { padding: 12px; }
 .calc .big { font-size: 32px; font-weight: 700; }
 .warn { color: var(--s3); font-size: 13px; }
+/* market picker and market tag on mixed search results */
+.mkt { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); vertical-align: 1px; }
+.market-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+.market-bar select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); min-width: 240px; max-width: 100%; }
+.market-bar .sub { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

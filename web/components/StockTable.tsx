@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import StageBadge from "./StageBadge";
-import { fmtMoney, fmtNum, fmtPrice, NOTE_TH, SIGNAL_TH, type Row } from "@/lib/data";
+import { fmtMoney, fmtNum, fmtPrice, NOTE_TH, SIGNAL_TH, stockHref, type Row } from "@/lib/data";
 
 type Key = "t" | "st" | "wk" | "c" | "d" | "sl" | "rs" | "vr" | "dv";
 
@@ -11,10 +11,10 @@ const COLS: { key: Key; label: string; title?: string; left?: boolean }[] = [
   { key: "t", label: "หุ้น", left: true },
   { key: "st", label: "Stage", left: true },
   { key: "wk", label: "สัปดาห์", title: "จำนวนสัปดาห์ที่อยู่ใน Stage นี้" },
-  { key: "c", label: "ราคา ($)" },
+  { key: "c", label: "ราคา" },
   { key: "d", label: "ห่าง MA30 (%)", title: "ราคาปิดเทียบ MA 30 สัปดาห์" },
   { key: "sl", label: "ความชัน MA (%)", title: "MA30 เปลี่ยนไปกี่ % ใน 4 สัปดาห์" },
-  { key: "rs", label: "RS", title: "Mansfield RS เทียบ S&P 500 (มากกว่า 0 = แข็งกว่าตลาด)" },
+  { key: "rs", label: "RS", title: "Mansfield RS เทียบดัชนีของตลาดนั้น (มากกว่า 0 = แข็งกว่าตลาด)" },
   { key: "vr", label: "วอลุ่ม ×", title: "วอลุ่มสัปดาห์นี้เทียบค่าเฉลี่ย 4 สัปดาห์ก่อน" },
   { key: "dv", label: "มูลค่า/วัน", title: "มูลค่าซื้อขายเฉลี่ยต่อวัน 4 สัปดาห์ล่าสุด" },
 ];
@@ -33,16 +33,30 @@ export default function StockTable({
   pageSize = 100,
   initialSort = "rs",
   emptyText = "ไม่มีหุ้นตามเงื่อนไขนี้",
+  market = "us",
+  cur = "$",
+  curByMarket,
 }: {
   rows: Row[];
   pageSize?: number;
-  initialSort?: Key;
+  /** null keeps the order of `rows` until a column header is clicked. */
+  initialSort?: Key | null;
   emptyText?: string;
+  /** Market of the rows (rows that carry their own ``m`` override it). */
+  market?: string;
+  cur?: string;
+  /** Currency sign per market id, for search results that mix markets. */
+  curByMarket?: Record<string, string>;
 }) {
-  const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: initialSort, desc: true });
+  const curOf = (r: Row) => (r.m && curByMarket?.[r.m]) ?? cur;
+  const [sort, setSort] = useState<{ key: Key; desc: boolean } | null>(
+    initialSort ? { key: initialSort, desc: true } : null,
+  );
   const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [rows]);
 
   const sorted = useMemo(() => {
+    if (!sort) return rows;
     const out = [...rows].sort((a, b) => cmp(a, b, sort.key));
     if (sort.desc) out.reverse();
     // keep nulls last either way
@@ -55,7 +69,7 @@ export default function StockTable({
 
   const clickSort = (key: Key) => {
     setPage(0);
-    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "t" }));
+    setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: key !== "t" }));
   };
 
   if (!rows.length) return <div className="empty">{emptyText}</div>;
@@ -69,7 +83,8 @@ export default function StockTable({
               {COLS.map((c) => (
                 <th key={c.key} className={c.left ? "l" : ""} title={c.title} onClick={() => clickSort(c.key)}>
                   {c.label}
-                  {sort.key === c.key ? (sort.desc ? " ▾" : " ▴") : ""}
+                  {c.key === "c" && !curByMarket ? ` (${cur})` : ""}
+                  {sort?.key === c.key ? (sort.desc ? " ▾" : " ▴") : ""}
                 </th>
               ))}
               <th className="l">สัญญาณ / หมายเหตุ</th>
@@ -79,9 +94,10 @@ export default function StockTable({
             {shown.map((r) => (
               <tr key={r.t}>
                 <td className="l">
-                  <Link href={`/stock/?t=${encodeURIComponent(r.t)}`}>
+                  <Link href={stockHref(r.t, r.m ?? market)}>
                     <strong>{r.t}</strong>
                   </Link>
+                  {r.m && curByMarket ? <span className="mkt">{r.m.toUpperCase()}</span> : null}
                   <span className="tname" title={r.n}>
                     {r.n}
                   </span>
@@ -101,7 +117,7 @@ export default function StockTable({
                   {fmtNum(r.rs, 1, true)}
                 </td>
                 <td>{fmtNum(r.vr, 1)}</td>
-                <td>{fmtMoney(r.dv)}</td>
+                <td>{fmtMoney(r.dv, curOf(r))}</td>
                 <td className="l">
                   {r.sig ? <span className={`sig ${r.sig}`}>{SIGNAL_TH[r.sig]}</span> : null}{" "}
                   {r.chg && r.prev ? <span className="note">จาก Stage {r.prev}</span> : null}{" "}

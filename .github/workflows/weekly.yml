@@ -7,7 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       limit:
-        description: "Scan only the first N stocks (blank = whole market)"
+        description: "Scan only the first N symbols of each market (blank = all)"
+        required: false
+      markets:
+        description: "Markets to scan, comma-separated (blank = all): us,etf,crypto,th,jp,hk,in,sg,au,uk,de,fr,ca"
         required: false
 
 concurrency:
@@ -22,11 +25,13 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     outputs:
       pages: ${{ steps.pages.outcome == 'success' }}
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # Only main publishes the site; a run on another branch is a dry run.
+      VERCEL_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.VERCEL_TOKEN || '' }}
+      PUBLISH: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,18 +41,20 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Scan the market
+        env:
+          LIMIT: ${{ github.event.inputs.limit }}
+          MARKETS: ${{ github.event.inputs.markets }}
         run: |
-          if [ -n "${{ github.event.inputs.limit }}" ]; then
-            python -m scanner.run --out web/public/data --limit "${{ github.event.inputs.limit }}"
-          else
-            python -m scanner.run --out web/public/data
-          fi
+          args=(--out web/public/data)
+          if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          if [ -n "$MARKETS" ]; then args+=(--markets "$MARKETS"); fi
+          python -m scanner.run "${args[@]}"
 
       # Where the site goes: Vercel when VERCEL_TOKEN is set, otherwise GitHub
       # Pages when it is enabled, otherwise a downloadable artifact.
       - name: Check GitHub Pages
         id: pages
-        if: env.VERCEL_TOKEN == ''
+        if: env.VERCEL_TOKEN == '' && env.PUBLISH == 'true'
         continue-on-error: true
         uses: actions/configure-pages@v5
 

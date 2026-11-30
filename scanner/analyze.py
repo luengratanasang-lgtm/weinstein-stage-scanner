@@ -51,14 +51,18 @@ def _str(x):
     return x if isinstance(x, str) else None
 
 
-def summary(df: pd.DataFrame, p: Params = DEFAULT) -> dict:
-    """Latest-week summary row for the scan table."""
+def summary(df: pd.DataFrame, p: Params = DEFAULT, volume_is_value: bool = False, days_per_week: int = 5) -> dict:
+    """Latest-week summary row for the scan table.
+
+    ``volume_is_value``: the volume column is already traded value (crypto on Yahoo).
+    """
     last = df.iloc[-1]
     enough = len(df) >= p.min_weeks
     prev_stage = _int(df["stage"].iloc[-2]) if len(df) >= 2 else None
     stage = _int(last["stage"]) if enough else None
     recent = df.tail(4)
-    dollar_vol = float((recent["close"] * recent["volume"]).mean()) / 5.0
+    traded = recent["volume"] if volume_is_value else recent["close"] * recent["volume"]
+    dollar_vol = float(traded.mean()) / days_per_week
     return {
         "date": df.index[-1].strftime("%Y-%m-%d"),
         "st": stage,
