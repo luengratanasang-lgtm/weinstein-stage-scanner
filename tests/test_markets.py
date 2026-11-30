@@ -23,6 +23,8 @@ from tests.test_run import fake_daily
         ("NSE: RELIANCE", ".NS", "RELIANCE.NS"),
         ("BAM.A", ".TO", "BAM-A.TO"),
         ("D05", ".SI", "D05.SI"),
+        ("AIR.PA", ".DE", "AIR.PA"),
+        ("MT.AS", ".PA", "MT.AS"),
         ("", ".L", None),
         ("nan", ".L", None),
     ],
@@ -166,3 +168,21 @@ def test_run_markets_writes_each_market_and_skips_failures(tmp_path, monkeypatch
     listed = json.loads((tmp_path / "markets.json").read_text())
     assert listed[1] == {**listed[1], "id": "jp", "path": "jp", "currency": "JPY", "count": 1}
     assert not (tmp_path / "hk").exists()
+
+
+def test_benchmark_falls_back_when_the_index_has_little_history(tmp_path, monkeypatch):
+    def fake(syms, period="4y"):
+        out = {s: fake_daily("UP") for s in syms if s != "^SET.BK"}
+        out["^SET.BK"] = fake_daily("UP").tail(5)  # Yahoo returns only a few days
+        return out
+
+    monkeypatch.setattr(run_mod, "download_daily", fake)
+    uni = pd.DataFrame({"symbol": ["PTT.BK"], "name": ["PTT"], "exchange": "SET"})
+    m = markets.BY_ID["th"]
+    scan = run_mod.run(
+        tmp_path, uni, today=dt.date(2026, 11, 28), index_symbol=m.benchmark,
+        index_name=m.benchmark_name, index_fallbacks=m.benchmark_fallbacks, sectors={},
+    )
+    assert scan["market"]["index"]["t"] == "^SET50.BK"
+    assert markets.info(m, scan)["benchmark_name"] == "SET50 Index"
+    assert [r["t"] for r in scan["rows"]] == ["PTT.BK"]

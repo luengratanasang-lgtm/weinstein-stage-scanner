@@ -47,24 +47,39 @@ def run(
     *,
     index_symbol: str = INDEX_SYMBOL,
     index_name: str = INDEX_NAME,
+    index_fallbacks: dict[str, str] | None = None,
     sectors: dict[str, str] | None = None,
     rs_benchmarks: dict[str, str] | None = None,
     volume_is_value: bool = False,
     days_per_week: int = 5,
 ):
-    """Scan one market. ``rs_benchmarks`` maps a symbol to a benchmark other than the index."""
+    """Scan one market.
+
+    ``index_fallbacks`` ({symbol: name}) are tried in order when the index has too
+    little weekly history; ``rs_benchmarks`` maps a symbol to a benchmark other
+    than the index.
+    """
     p = DEFAULT
     today = today or dt.date.today()
     sectors = SECTOR_ETFS if sectors is None else sectors
     rs_benchmarks = rs_benchmarks or {}
     vol = {"volume_is_value": volume_is_value, "days_per_week": days_per_week}
 
-    extra = sorted(set(rs_benchmarks.values()) - {index_symbol, *sectors})
-    market_syms = [index_symbol, *sectors, *extra]
+    candidates = {index_symbol: index_name, **(index_fallbacks or {})}
+    extra = sorted(set(rs_benchmarks.values()) - {*candidates, *sectors})
+    market_syms = [*candidates, *sectors, *extra]
     log.info("downloading %s and %d other benchmarks", index_symbol, len(market_syms) - 1)
     market = download_daily(market_syms, period=period)
-    if index_symbol not in market:
-        raise RuntimeError(f"could not download {index_symbol}")
+    for sym, name in candidates.items():
+        daily = market.get(sym)
+        n = len(to_weekly(daily, today=today)) if daily is not None else 0
+        if n >= p.min_weeks:
+            index_symbol, index_name = sym, name
+            break
+        span = f"{daily.index[0].date()}..{daily.index[-1].date()}, {len(daily)} days" if daily is not None else "no data"
+        log.warning("benchmark %s has %d weekly bars (%s; need %d); trying the next", sym, n, span, p.min_weeks)
+    else:
+        raise RuntimeError(f"no usable benchmark among {', '.join(candidates)}")
     weekly_close = {s: to_weekly(market[s], today=today)["close"] for s in [index_symbol, *extra] if s in market}
     index_close = weekly_close[index_symbol]
 
@@ -170,6 +185,7 @@ def run_markets(out: Path, market_ids: list[str], limit: int | None = None, peri
                 today=today,
                 index_symbol=m.benchmark,
                 index_name=m.benchmark_name,
+                index_fallbacks=m.benchmark_fallbacks,
                 sectors=m.sectors,
                 rs_benchmarks=m.rs_benchmarks,
                 volume_is_value=m.volume_is_value,

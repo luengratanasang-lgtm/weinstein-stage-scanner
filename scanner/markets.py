@@ -190,6 +190,14 @@ TICKER_COL = re.compile(r"^(ticker|symbol|code|epic|stock code|stock symbol|tick
 NAME_COL = re.compile(r"^(company|name|constituent|company name|security|stock)\b", re.I)
 
 
+# Yahoo exchange suffixes. An index member listed on another exchange keeps its
+# own suffix (Airbus is AIR.PA in the DAX table).
+YAHOO_SUFFIXES = {
+    "PA", "DE", "AS", "MI", "MC", "BR", "LS", "SW", "VI", "IR", "HE", "CO", "ST", "OL", "F",
+    "L", "T", "HK", "NS", "BO", "AX", "TO", "SI", "BK", "KS", "TW", "SS", "SZ",
+}
+
+
 def clean_ticker(raw: str, suffix: str) -> str | None:
     """'TYO: 7203' / '7203.T' / 'BT.A' -> Yahoo symbol with ``suffix``."""
     s = str(raw).strip().upper()
@@ -197,6 +205,9 @@ def clean_ticker(raw: str, suffix: str) -> str | None:
         return None
     s = s.split(":")[-1].strip()
     s = re.split(r"[\s\[\(]", s)[0]
+    other = re.fullmatch(r"([A-Z0-9&\-]+)\.([A-Z]{1,2})", s)
+    if other and other.group(2) in YAHOO_SUFFIXES and f".{other.group(2)}" != suffix:
+        return s
     if s.endswith(suffix.upper()):
         s = s[: -len(suffix)]
     if suffix == ".HK":
@@ -283,6 +294,8 @@ class Market:
     rs_benchmarks: dict = field(default_factory=dict)
     volume_is_value: bool = False  # crypto volume on Yahoo is already in USD
     days_per_week: int = 5
+    # Used in order when the benchmark has too little history on Yahoo.
+    benchmark_fallbacks: dict = field(default_factory=dict)
 
 
 MARKETS: list[Market] = [
@@ -291,7 +304,8 @@ MARKETS: list[Market] = [
     Market("etf", "ETF / กองทุนในตลาดสหรัฐ", "สหรัฐ", load_etf, INDEX_SYMBOL, INDEX_NAME, "USD", "$", 5, 1),
     Market("crypto", "คริปโต (100 อันดับแรก)", "คริปโต", load_crypto, "BTC-USD", "Bitcoin", "USD", "$",
            rs_benchmarks={"BTC-USD": INDEX_SYMBOL}, volume_is_value=True, days_per_week=7),
-    Market("th", "หุ้นไทย (SET + mai)", "เอเชีย", load_thai, "^SET.BK", "SET Index", "THB", "฿"),
+    Market("th", "หุ้นไทย (SET + mai)", "เอเชีย", load_thai, "^SET.BK", "SET Index", "THB", "฿",
+           benchmark_fallbacks={"^SET50.BK": "SET50 Index", "TDEX.BK": "ThaiDEX SET50 ETF"}),
     Market("jp", "ญี่ปุ่น (Nikkei 225)", "เอเชีย", wiki("Nikkei_225", ".T", "Tokyo", r"(?:TYO|TSE)\s*:\s*(\d{4}[A-Z]?)"),
            "^N225", "Nikkei 225", "JPY", "¥"),
     Market("hk", "ฮ่องกง (Hang Seng)", "เอเชีย", wiki("Hang_Seng_Index", ".HK", "Hong Kong", r"SEHK\s*:\s*(\d{1,5})"),
@@ -319,8 +333,8 @@ def info(m: Market, scan: dict) -> dict:
         "label": m.label,
         "group": m.group,
         "path": "" if m.id == "us" else m.id,
-        "benchmark": m.benchmark,
-        "benchmark_name": m.benchmark_name,
+        "benchmark": scan["market"]["index"]["t"],
+        "benchmark_name": scan["market"]["index"]["n"],
         "currency": m.currency,
         "cur": m.cur_symbol,
         "min_price": m.min_price,
