@@ -3,8 +3,11 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import StageBadge from "@/components/StageBadge";
+import StageCard from "@/components/StageCard";
 import StageChart from "@/components/StageChart";
 import { useMarkets, useScan } from "@/components/useScan";
+import IndicatorPicker, { useIndicators } from "@/components/IndicatorPicker";
+import TradingViewWidget, { tvSymbol } from "@/components/TradingViewWidget";
 import {
   fmtDate,
   fmtMoney,
@@ -34,6 +37,36 @@ function stageHistory(s: Series) {
   return out.reverse();
 }
 
+type Tab = "stage" | "tv" | "company";
+const TABS: [Tab, string][] = [
+  ["stage", "กราฟ Stage + indicator"],
+  ["tv", "กราฟ TradingView"],
+  ["company", "ข้อมูลบริษัท"],
+];
+const TAB_KEY = "stock-tab-v1";
+
+/** Selected tab, remembered in this browser only. */
+function useTab(): [Tab, (t: Tab) => void] {
+  const [tab, setTab] = useState<Tab>("stage");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TAB_KEY) as Tab | null;
+      if (saved && TABS.some(([k]) => k === saved)) setTab(saved);
+    } catch {
+      // storage unavailable
+    }
+  }, []);
+  const pick = (t: Tab) => {
+    setTab(t);
+    try {
+      localStorage.setItem(TAB_KEY, t);
+    } catch {
+      // ignore
+    }
+  };
+  return [tab, pick];
+}
+
 function StockView() {
   const params = useSearchParams();
   const symbol = (params.get("t") ?? "").toUpperCase();
@@ -41,6 +74,8 @@ function StockView() {
   const { scan } = useScan(market);
   const cur = useMarkets(market).info?.cur ?? "$";
   const [series, setSeries] = useState<Series | null | undefined>(undefined);
+  const [ind, setInd] = useIndicators();
+  const [tab, pickTab] = useTab();
 
   useEffect(() => {
     if (!symbol) return;
@@ -56,6 +91,9 @@ function StockView() {
     return scan.market.sectors.find((r) => r.t === symbol);
   }, [scan, symbol]);
 
+  // Wait for the scan so the exchange prefix is known before loading TradingView.
+  const tvSym = scan ? tvSymbol(symbol, row?.x) : "";
+
   if (!symbol) return <div className="empty">ไม่ได้ระบุหุ้น</div>;
   if (series === null) return <div className="empty">ไม่พบข้อมูลของ {symbol}</div>;
 
@@ -69,7 +107,15 @@ function StockView() {
       </p>
 
       {row ? (
-        <div className="facts">
+        <div className="stagegrid">
+          <StageCard
+            row={row}
+            series={series}
+            params={scan?.params}
+            // Bitcoin is the crypto benchmark and is itself measured against the S&P 500.
+            indexName={scan && row.t !== scan.market.index.t ? scan.market.index.n : "S&P 500"}
+          />
+          <div className="facts">
           {[
             ["ราคาปิด", `${cur}${fmtPrice(row.c)}`],
             ["อยู่ใน Stage นี้", row.wk ? `${row.wk} สัปดาห์` : "–"],
@@ -79,11 +125,12 @@ function StockView() {
             ["วอลุ่มเทียบเฉลี่ย", `${fmtNum(row.vr, 1)}×`],
             ["มูลค่าซื้อขาย/วัน", fmtMoney(row.dv, cur)],
           ].map(([k, v]) => (
-            <div key={k} className="panel fact">
-              <div className="k">{k}</div>
-              <div className="v">{v}</div>
-            </div>
-          ))}
+              <div key={k} className="panel fact">
+                <div className="k">{k}</div>
+                <div className="v">{v}</div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
       {row?.sig || row?.note ? (
@@ -93,18 +140,83 @@ function StockView() {
         </p>
       ) : null}
 
-      <div className="panel">
-        {series ? <StageChart data={series} /> : <div className="chart empty">กำลังโหลดกราฟ…</div>}
-        <div className="legend">
-          {([1, 2, 3, 4] as Stage[]).map((s) => (
-            <span key={s}>
-              <i style={{ background: STAGE[s].tint, outline: `1px solid ${STAGE[s].color}` }} />
-              Stage {s} {STAGE[s].th}
-            </span>
-          ))}
-          <span>เส้นสีน้ำเงิน = MA30 · กราฟกลาง = วอลุ่ม · กราฟล่าง = Mansfield RS · BO/BD = breakout/breakdown</span>
-        </div>
+      <div className="tabs" role="tablist">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => pickTab(k)}>
+            {label}
+          </button>
+        ))}
       </div>
+
+      {tab === "stage" ? (
+        <div className="panel">
+          <IndicatorPicker ind={ind} onChange={setInd} />
+          {series ? <StageChart data={series} ind={ind} /> : <div className="chart empty">กำลังโหลดกราฟ…</div>}
+          <div className="legend">
+            {([1, 2, 3, 4] as Stage[]).map((s) => (
+              <span key={s}>
+                <i style={{ background: STAGE[s].tint, outline: `1px solid ${STAGE[s].color}` }} />
+                Stage {s} {STAGE[s].th}
+              </span>
+            ))}
+            <span>เส้นสีน้ำเงิน = MA30 · กราฟกลาง = วอลุ่ม · กราฟล่าง = Mansfield RS (สีตาม Stage) · BO/BD = breakout/breakdown</span>
+          </div>
+        </div>
+      ) : null}
+
+      {tab !== "stage" && !tvSym ? <div className="panel empty">กำลังโหลด…</div> : null}
+
+      {tab === "tv" && tvSym ? (
+        <div className="panel">
+          <TradingViewWidget
+            widget="advanced-chart"
+            symbol={tvSym}
+            height="var(--tv-chart-h)"
+            options={{
+              autosize: true,
+              interval: "W",
+              timezone: "America/New_York",
+              style: "1",
+              allow_symbol_change: true,
+              withdateranges: true,
+              hide_side_toolbar: false,
+              calendar: false,
+              support_host: "https://www.tradingview.com",
+            }}
+          />
+          <p className="legend">
+            กดปุ่ม “Indicators” (fx) บนกราฟเพื่อเพิ่ม indicator ได้ทุกตัวของ TradingView และวาดเส้นได้จากแถบซ้าย ·
+            ข้อมูลและกราฟจาก{" "}
+            <a href={`https://www.tradingview.com/symbols/${tvSym.replace(":", "-")}/`} rel="noopener nofollow" target="_blank">
+              TradingView
+            </a>{" "}
+            ไม่ใช่ข้อมูลที่เว็บนี้ใช้คำนวณ Stage · indicator ที่ใส่จะไม่ถูกจำไว้เมื่อโหลดหน้าใหม่
+          </p>
+        </div>
+      ) : null}
+
+      {tab === "company" && tvSym ? (
+        <>
+          <div className="panel">
+            <TradingViewWidget widget="symbol-info" symbol={tvSym} height={190} />
+          </div>
+          <div className="grid2 tvinfo">
+            <div className="panel">
+              <TradingViewWidget widget="symbol-profile" symbol={tvSym} height={480} />
+            </div>
+            <div className="panel">
+              <TradingViewWidget widget="financials" symbol={tvSym} height={480} options={{ displayMode: "regular" }} />
+            </div>
+          </div>
+          <p className="legend">
+            ข้อมูลบริษัทและงบการเงินจาก{" "}
+            <a href={`https://www.tradingview.com/symbols/${tvSym.replace(":", "-")}/`} rel="noopener nofollow" target="_blank">
+              TradingView
+            </a>{" "}
+            (วิดเจ็ตฟรี) · กองทุน ETF อาจไม่มีงบการเงิน
+          </p>
+        </>
+      ) : null}
 
       {series ? (
         <>

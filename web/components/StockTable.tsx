@@ -14,7 +14,7 @@ const COLS: { key: Key; label: string; title?: string; left?: boolean }[] = [
   { key: "c", label: "ราคา" },
   { key: "d", label: "ห่าง MA30 (%)", title: "ราคาปิดเทียบ MA 30 สัปดาห์" },
   { key: "sl", label: "ความชัน MA (%)", title: "MA30 เปลี่ยนไปกี่ % ใน 4 สัปดาห์" },
-  { key: "rs", label: "RS", title: "Mansfield RS เทียบ S&P 500 (มากกว่า 0 = แข็งกว่าตลาด)" },
+  { key: "rs", label: "RS", title: "Mansfield RS เทียบดัชนีของตลาดนั้น (มากกว่า 0 = แข็งกว่าตลาด)" },
   { key: "vr", label: "วอลุ่ม ×", title: "วอลุ่มสัปดาห์นี้เทียบค่าเฉลี่ย 4 สัปดาห์ก่อน" },
   { key: "dv", label: "มูลค่า/วัน", title: "มูลค่าซื้อขายเฉลี่ยต่อวัน 4 สัปดาห์ล่าสุด" },
 ];
