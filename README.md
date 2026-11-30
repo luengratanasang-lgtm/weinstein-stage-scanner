@@ -28,17 +28,6 @@
 - **Mansfield RS** = (ราคาหุ้น ÷ S&P 500) ÷ ค่าเฉลี่ย 52 สัปดาห์ของมันเอง − 1, × 100
 - หุ้นที่มีข้อมูลน้อยกว่า 60 สัปดาห์ขึ้นว่า "ข้อมูลไม่พอ"
 
-<<<<<<< HEAD
-## ตั้งค่าครั้งแรก (ทำครั้งเดียว)
-
-1. สมัคร [Vercel](https://vercel.com/signup) แพ็ก Hobby (ฟรี)
-2. สร้าง token ที่ [vercel.com/account/tokens](https://vercel.com/account/tokens)
-3. ใน repo นี้ไปที่ **Settings → Secrets and variables → Actions → New repository secret** ตั้งชื่อ `VERCEL_TOKEN` แล้ววาง token
-4. ไปที่แท็บ **Actions → Weekly scan → Run workflow** เพื่อรันครั้งแรก (ทั้งตลาดใช้เวลาราว 20–40 นาที)
-5. รอบแรก Vercel จะสร้างโปรเจกต์ชื่อ `stage-scanner` ให้เอง ลิงก์เว็บอยู่ใน log ของขั้น "Deploy to Vercel" และในหน้า Vercel dashboard
-
-ถ้ายังไม่ตั้ง `VERCEL_TOKEN` งานจะเก็บเว็บที่ build แล้วเป็นไฟล์ `site` ให้ดาวน์โหลดจากหน้า run แทน
-=======
 ## เว็บอยู่ที่ไหน
 
 เว็บขึ้นที่ GitHub Pages: https://luengratanasang-lgtm.github.io/weinstein-stage-scanner/
@@ -50,7 +39,6 @@
 3. ถ้าไม่มีทั้งสองอย่าง เก็บเว็บที่ build แล้วเป็นไฟล์ `site` ให้ดาวน์โหลดจากหน้า run
 
 อยากอัปเดตก่อนวันเสาร์: แท็บ **Actions → Weekly scan → Run workflow** (ทั้งตลาดใช้เวลาราว 20–40 นาที)
->>>>>>> origin/main
 
 ## รันบนเครื่องตัวเอง
 
@@ -71,9 +59,5 @@ cd web && npm install && npm run dev   # http://localhost:3000
 ## ข้อจำกัด
 
 - yfinance ไม่ใช่ API ทางการของ Yahoo อาจโดนจำกัดความถี่หรือเลิกใช้งานได้ ใช้ส่วนตัวเท่านั้น
-<<<<<<< HEAD
-- เว็บบน Vercel เป็นลิงก์สาธารณะ ใครมีลิงก์ก็เปิดได้ (ไม่มี login)
-=======
 - เว็บเป็นลิงก์สาธารณะ ใครมีลิงก์ก็เปิดได้ (ไม่มี login)
->>>>>>> origin/main
 - ยังไม่มีกลุ่มอุตสาหกรรมรายตัว หน้า "ภาพรวมตลาด" ใช้ sector ETF 11 กลุ่มแทน

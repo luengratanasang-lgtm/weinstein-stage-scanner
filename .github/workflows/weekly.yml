@@ -14,23 +14,17 @@ concurrency:
   group: weekly-scan
   cancel-in-progress: false
 
-<<<<<<< HEAD
-=======
 permissions:
   contents: read
   pages: write
   id-token: write
 
->>>>>>> origin/main
 jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-<<<<<<< HEAD
-=======
     outputs:
       pages: ${{ steps.pages.outcome == 'success' }}
->>>>>>> origin/main
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
@@ -49,8 +43,6 @@ jobs:
             python -m scanner.run --out web/public/data
           fi
 
-<<<<<<< HEAD
-=======
       # Where the site goes: Vercel when VERCEL_TOKEN is set, otherwise GitHub
       # Pages when it is enabled, otherwise a downloadable artifact.
       - name: Check GitHub Pages
@@ -59,7 +51,6 @@ jobs:
         continue-on-error: true
         uses: actions/configure-pages@v5
 
->>>>>>> origin/main
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -69,11 +60,8 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
-<<<<<<< HEAD
-=======
         env:
           BASE_PATH: ${{ steps.pages.outcome == 'success' && steps.pages.outputs.base_path || '' }}
->>>>>>> origin/main
 
       - name: Deploy to Vercel
         if: env.VERCEL_TOKEN != ''
@@ -82,10 +70,6 @@ jobs:
           cp -r web/out stage-scanner
           npx --yes vercel@68.0.0 deploy stage-scanner --prod --yes --token "$VERCEL_TOKEN"
 
-<<<<<<< HEAD
-      - name: Keep the built site as a download (when Vercel is not set up)
-        if: env.VERCEL_TOKEN == ''
-=======
       - name: Package for GitHub Pages
         if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
@@ -94,14 +78,11 @@ jobs:
 
       - name: Keep the built site as a download
         if: env.VERCEL_TOKEN == '' && steps.pages.outcome != 'success'
->>>>>>> origin/main
         uses: actions/upload-artifact@v4
         with:
           name: site
           path: web/out
           retention-days: 14
-<<<<<<< HEAD
-=======
 
   deploy-pages:
     needs: scan
@@ -113,4 +94,3 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
->>>>>>> origin/main
