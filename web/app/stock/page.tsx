@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import StageBadge from "@/components/StageBadge";
@@ -132,6 +133,11 @@ function StockView() {
             ))}
           </div>
         </div>
+      ) : null}
+      {scan?.rows.some((r) => r.t === symbol) ? (
+        <p>
+          <Link href={`/size/?t=${encodeURIComponent(symbol)}${market !== "us" ? `&m=${market}` : ""}`}>คำนวณว่าควรซื้อกี่หุ้น →</Link>
+        </p>
       ) : null}
       {row?.sig || row?.note ? (
         <p>

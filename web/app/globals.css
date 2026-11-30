@@ -157,6 +157,33 @@ tbody tr:hover { background: var(--bg); }
   .chart { height: 460px; }
 }
 
+.health { display: flex; gap: 16px; padding: 12px; flex-wrap: wrap; }
+.health .score { min-width: 110px; border-radius: 8px; padding: 12px; text-align: center; }
+.health .score .num { font-size: 40px; font-weight: 700; line-height: 1.1; }
+.health .score .lbl { font-weight: 600; }
+.health .body { flex: 1; min-width: 240px; }
+.health .note { margin: 4px 0; }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0; }
+.parts .k { color: var(--muted); font-size: 12px; cursor: help; }
+.parts .v { font-size: 16px; font-weight: 600; }
+.bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+
+.calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.calc form { padding: 12px; display: grid; gap: 10px; }
+.calc label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.calc input {
+  font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px;
+}
+.calc .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.calc .row button {
+  font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer;
+}
+.calc .out { padding: 12px; }
+.calc .big { font-size: 32px; font-weight: 700; }
+.warn { color: var(--s3); font-size: 13px; }
 /* market picker and market tag on mixed search results */
 .mkt { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); vertical-align: 1px; }
 .market-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }

@@ -47,10 +47,37 @@ export interface Scan {
     index: Row;
     sectors: Row[];
     counts: [number, number, number, number];
-    history: { w: string; s: [number, number, number, number] }[];
+    history: HistoryWeek[];
+    health?: Health | null;
+    rotation?: Rotation | null;
   };
   rows: Row[];
   missing: number;
+}
+
+export interface HistoryWeek {
+  w: string;
+  s: [number, number, number, number]; // stocks in stage 1..4
+  n?: number; // stocks with a stage
+  a?: number; // stocks closing above MA30
+  r?: number; // stocks with Mansfield RS above 0
+  sc?: number | null; // market health score that week
+}
+
+export interface Health {
+  score: number;
+  zone: "healthy" | "neutral" | "weak";
+  parts: { above: number; net: number; rs: number; momentum: number | null };
+  change: number | null;
+  healthy: number;
+  weak: number;
+}
+
+export interface Rotation {
+  cyclical: number;
+  defensive: number;
+  lead: "cyclical" | "defensive";
+  groups: { cyclical: string[]; defensive: string[] };
 }
 
 export interface Series {
