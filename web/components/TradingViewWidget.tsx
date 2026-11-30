@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Free embeddable widgets from TradingView (https://www.tradingview.com/widget-docs/).
 // They load TradingView's own data in an iframe; nothing here feeds the Stage formula.
@@ -69,19 +69,31 @@ export default function TradingViewWidget({
   widget,
   symbol,
   height,
+  phoneHeight,
   options = {},
 }: {
   widget: TvWidget;
   symbol: string;
-  height: number | string;
+  /** Pixel height. Phones get the smaller value when one is given. */
+  height: number;
+  phoneHeight?: number;
   options?: Record<string, unknown>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const optionsKey = JSON.stringify(options);
+  // Chosen after mount, so phones don't load the widget twice.
+  const [px, setPx] = useState<number | null>(null);
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 640px)");
+    const update = () => setPx(phone.matches && phoneHeight ? phoneHeight : height);
+    update();
+    phone.addEventListener("change", update);
+    return () => phone.removeEventListener("change", update);
+  }, [height, phoneHeight]);
 
   useEffect(() => {
     const host = ref.current;
-    if (!host) return;
+    if (!host || px === null) return;
     host.innerHTML = "";
     const inner = document.createElement("div");
     inner.className = "tradingview-widget-container__widget";
@@ -95,8 +107,11 @@ export default function TradingViewWidget({
       colorTheme: isDark() ? "dark" : "light",
       theme: isDark() ? "dark" : "light",
       isTransparent: true,
+      // The embed script copies these onto the container. A "100%" height there
+      // collapses the box to the iframe default (~150px), so use whole pixels.
       width: "100%",
-      height: "100%",
+      height: Math.round(px),
+      autosize: false,
       ...JSON.parse(optionsKey),
     };
     const script = document.createElement("script");
@@ -109,7 +124,7 @@ export default function TradingViewWidget({
     return () => {
       host.innerHTML = "";
     };
-  }, [widget, symbol, optionsKey]);
+  }, [widget, symbol, optionsKey, px]);
 
-  return <div ref={ref} className="tradingview-widget-container" style={{ height, width: "100%" }} />;
+  return <div ref={ref} className="tradingview-widget-container" style={{ height: px ?? height, width: "100%" }} />;
 }

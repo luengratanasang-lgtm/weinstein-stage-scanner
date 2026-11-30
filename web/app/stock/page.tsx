@@ -171,9 +171,9 @@ function StockView() {
           <TradingViewWidget
             widget="advanced-chart"
             symbol={tvSym}
-            height="var(--tv-chart-h)"
+            height={760}
+            phoneHeight={560}
             options={{
-              autosize: true,
               interval: "W",
               timezone: "America/New_York",
               style: "1",
@@ -198,15 +198,19 @@ function StockView() {
       {tab === "company" && tvSym ? (
         <>
           <div className="panel">
-            <TradingViewWidget widget="symbol-info" symbol={tvSym} height={190} />
+            <TradingViewWidget widget="symbol-info" symbol={tvSym} height={220} phoneHeight={320} />
           </div>
-          <div className="grid2 tvinfo">
-            <div className="panel">
-              <TradingViewWidget widget="symbol-profile" symbol={tvSym} height={480} />
-            </div>
-            <div className="panel">
-              <TradingViewWidget widget="financials" symbol={tvSym} height={480} options={{ displayMode: "regular" }} />
-            </div>
+          <div className="panel tvinfo">
+            <TradingViewWidget widget="symbol-profile" symbol={tvSym} height={560} phoneHeight={640} />
+          </div>
+          <div className="panel tvinfo">
+            <TradingViewWidget
+              widget="financials"
+              symbol={tvSym}
+              height={900}
+              phoneHeight={1000}
+              options={{ displayMode: "regular" }}
+            />
           </div>
           <p className="legend">
             ข้อมูลบริษัทและงบการเงินจาก{" "}
