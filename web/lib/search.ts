@@ -28,20 +28,24 @@ function tickerKey(q: string): string {
 }
 
 /** Rows matching the query, best match first. Empty query returns []. */
-export function searchRows(rows: Row[], query: string, limit = 200): Row[] {
+export function searchRows(rows: Row[], query: string, limit = 200, prefer?: string): Row[] {
   const q = normalizeQuery(query);
   if (!q) return [];
   const t = tickerKey(q);
   const scored: { r: Row; score: number }[] = [];
   for (const r of rows) {
     const name = r.n.toUpperCase();
+    // Ticker without its exchange suffix: PTT.BK -> PTT, BTC-USD -> BTC.
+    const base = r.t.replace(/(\.[A-Z]{1,3}|-USD)$/, "");
     let score = 0;
     if (r.t === t) score = 100;
+    else if (base === t) score = 95;
     else if (r.t.startsWith(t)) score = 80 - Math.min(r.t.length - t.length, 10);
     else if (name.startsWith(q)) score = 60;
     else if (name.includes(` ${q}`)) score = 50;
     else if (q.length >= 2 && r.t.includes(t)) score = 40;
     else if (q.length >= 3 && name.includes(q)) score = 30;
+    if (score && prefer && r.m === prefer) score += 3;
     if (score) scored.push({ r, score });
   }
   scored.sort((a, b) => b.score - a.score || (b.r.dv ?? 0) - (a.r.dv ?? 0));

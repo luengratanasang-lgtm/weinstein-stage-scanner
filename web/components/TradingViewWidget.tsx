@@ -8,10 +8,54 @@ import { useEffect, useRef } from "react";
 export type TvWidget = "advanced-chart" | "symbol-info" | "symbol-profile" | "financials";
 
 /** Map our ticker and exchange to a TradingView symbol, e.g. BRK-B on NYSE -> NYSE:BRK.B. */
+// Yahoo index symbols -> TradingView.
+const TV_INDEX: Record<string, string> = {
+  "^GSPC": "SP:SPX",
+  "^N225": "TVC:NI225",
+  "^HSI": "TVC:HSI",
+  "^FTSE": "TVC:UKX",
+  "^GDAXI": "XETR:DAX",
+  "^FCHI": "TVC:CAC40",
+  "^NSEI": "NSE:NIFTY",
+  "^AXJO": "ASX:XJO",
+  "^GSPTSE": "TSX:TSX",
+  "^STI": "TVC:STI",
+  "^SET.BK": "SET:SET",
+  "^SET50.BK": "SET:SET50",
+};
+
+// Yahoo exchange suffix -> TradingView exchange prefix.
+const TV_SUFFIX: Record<string, string> = {
+  T: "TSE",
+  HK: "HKEX",
+  NS: "NSE",
+  SI: "SGX",
+  AX: "ASX",
+  L: "LSE",
+  DE: "XETR",
+  PA: "EURONEXT",
+  AS: "EURONEXT",
+  TO: "TSX",
+  BK: "SET",
+};
+
 export function tvSymbol(ticker: string, exchange?: string): string {
-  if (ticker === "^GSPC") return "SP:SPX";
-  const t = ticker.toUpperCase().replace(/-/g, ".");
-  const ex: Record<string, string> = { NASDAQ: "NASDAQ", NYSE: "NYSE", "NYSE American": "AMEX" };
+  const up = ticker.toUpperCase();
+  if (TV_INDEX[up]) return TV_INDEX[up];
+  const coin = up.match(/^([A-Z0-9]+)-USD$/);
+  if (coin) return `CRYPTO:${coin[1]}USD`;
+  const intl = up.match(/^(.+)\.([A-Z]{1,2})$/);
+  if (intl && TV_SUFFIX[intl[2]]) {
+    const code = intl[2] === "HK" ? String(Number(intl[1])) : intl[1].replace(/-/g, ".");
+    return `${TV_SUFFIX[intl[2]]}:${code}`;
+  }
+  const t = up.replace(/-/g, ".");
+  const ex: Record<string, string> = {
+    NASDAQ: "NASDAQ",
+    NYSE: "NYSE",
+    "NYSE American": "AMEX",
+    "NYSE Arca": "AMEX",
+  };
   // The sector ETFs (XLK, ...) have no exchange in the scan and list on NYSE Arca.
   const prefix = exchange ? ex[exchange] : /^XL[A-Z]{1,2}$/.test(t) ? "AMEX" : undefined;
   return prefix ? `${prefix}:${t}` : t;
