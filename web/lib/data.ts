@@ -21,6 +21,22 @@ export interface Row {
   sig: Signal;
   note: string | null;
   weeks: number;
+  m?: string; // market id, set on the client when rows of several markets are mixed
+}
+
+export interface MarketInfo {
+  id: string;
+  label: string;
+  group: string;
+  path: string; // "" for US stocks, else the folder under /data/
+  benchmark: string;
+  benchmark_name: string;
+  currency: string;
+  cur: string; // currency sign
+  min_price: number;
+  min_value_m: number;
+  count: number;
+  as_of: string;
 }
 
 export interface Scan {
@@ -77,24 +93,68 @@ export function shardKey(symbol: string): string {
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-let scanPromise: Promise<Scan> | null = null;
+export const US_MARKET: MarketInfo = {
+  id: "us",
+  label: "หุ้นสหรัฐ (NYSE + Nasdaq)",
+  group: "สหรัฐ",
+  path: "",
+  benchmark: "^GSPC",
+  benchmark_name: "S&P 500",
+  currency: "USD",
+  cur: "$",
+  min_price: 5,
+  min_value_m: 1,
+  count: 0,
+  as_of: "",
+};
 
-export function loadScan(): Promise<Scan> {
-  if (!scanPromise) {
-    scanPromise = fetch(`${BASE}/data/scan.json`).then((r) => {
-      if (!r.ok) throw new Error(`โหลด scan.json ไม่ได้ (${r.status})`);
-      return r.json();
-    });
-  }
-  return scanPromise;
+/** Folder of a market's data: /data for US stocks, /data/<id> for the others. */
+function dataDir(market = "us"): string {
+  return market && market !== "us" ? `${BASE}/data/${market}` : `${BASE}/data`;
 }
 
-export async function loadSeries(symbol: string): Promise<Series | null> {
+let marketsPromise: Promise<MarketInfo[]> | null = null;
+
+/** Markets written by the last scan. Older scans have no markets.json: US only. */
+export function loadMarkets(): Promise<MarketInfo[]> {
+  if (!marketsPromise) {
+    marketsPromise = fetch(`${BASE}/data/markets.json`)
+      .then((r) => (r.ok ? r.json() : [US_MARKET]))
+      .catch(() => [US_MARKET]);
+  }
+  return marketsPromise;
+}
+
+const scanCache: Record<string, Promise<Scan> | undefined> = {};
+
+export function loadScan(market = "us"): Promise<Scan> {
+  let p = scanCache[market];
+  if (!p) {
+    p = fetch(`${dataDir(market)}/scan.json`).then((r) => {
+      if (!r.ok) throw new Error(`โหลดข้อมูลตลาดนี้ไม่ได้ (${r.status})`);
+      return r.json();
+    });
+    // A failed load is retried next time instead of being remembered.
+    p.catch(() => {
+      scanCache[market] = undefined;
+    });
+    scanCache[market] = p;
+  }
+  return p;
+}
+
+export async function loadSeries(symbol: string, market = "us"): Promise<Series | null> {
   const file = symbol.startsWith("^") || isMarketSymbol(symbol) ? "_market" : shardKey(symbol);
-  const r = await fetch(`${BASE}/data/stocks/${file}.json`);
+  const r = await fetch(`${dataDir(market)}/stocks/${file}.json`);
   if (!r.ok) return null;
   const data = (await r.json()) as Record<string, Series>;
   return data[symbol] ?? null;
+}
+
+/** Link to a stock's page; the market is left out for US stocks. */
+export function stockHref(symbol: string, market = "us"): string {
+  const m = market && market !== "us" ? `&m=${encodeURIComponent(market)}` : "";
+  return `/stock/?t=${encodeURIComponent(symbol)}${m}`;
 }
 
 const MARKET = new Set(["^GSPC", "XLK", "XLF", "XLV", "XLY", "XLP", "XLE", "XLI", "XLB", "XLU", "XLRE", "XLC"]);
@@ -113,12 +173,13 @@ export function fmtPrice(x: number | null | undefined): string {
   return x >= 10 ? fmtNum(x, 2) : fmtNum(x, x >= 1 ? 2 : 4);
 }
 
-export function fmtMoney(x: number | null | undefined): string {
+export function fmtMoney(x: number | null | undefined, cur = "$"): string {
   if (x === null || x === undefined) return "–";
-  if (x >= 1e9) return `$${(x / 1e9).toFixed(1)}B`;
-  if (x >= 1e6) return `$${(x / 1e6).toFixed(1)}M`;
-  if (x >= 1e3) return `$${(x / 1e3).toFixed(0)}K`;
-  return `$${x.toFixed(0)}`;
+  if (x >= 1e12) return `${cur}${(x / 1e12).toFixed(1)}T`;
+  if (x >= 1e9) return `${cur}${(x / 1e9).toFixed(1)}B`;
+  if (x >= 1e6) return `${cur}${(x / 1e6).toFixed(1)}M`;
+  if (x >= 1e3) return `${cur}${(x / 1e3).toFixed(0)}K`;
+  return `${cur}${x.toFixed(0)}`;
 }
 
 export function fmtDate(iso: string): string {

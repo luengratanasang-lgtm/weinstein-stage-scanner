@@ -19,6 +19,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import scanner.run as run_mod  # noqa: E402
+from scanner.markets import BY_ID, info  # noqa: E402
 
 END = pd.Timestamp("2026-11-27")
 
@@ -33,9 +34,10 @@ def fake(symbol: str) -> pd.DataFrame:
         span = int(rng.integers(120, 400))
         drift[pos : pos + span] = rng.choice([-0.0015, 0.0, 0.0, 0.002])
         pos += span
-    if symbol == "^GSPC":
+    index = symbol.startswith("^") or symbol == "BTC-USD"
+    if index:
         drift[:] = 0.0004
-    rets = drift + rng.normal(0, 0.018 if symbol != "^GSPC" else 0.009, n)
+    rets = drift + rng.normal(0, 0.018 if not index else 0.009, n)
     close = float(rng.uniform(8, 300)) * np.exp(np.cumsum(rets))
     vol = rng.lognormal(13.5, 0.5, n)
     spike = rng.random(n) < 0.01
@@ -64,7 +66,27 @@ def main():
         {"symbol": syms, "name": [f"Sample {s} Corp" for s in syms], "exchange": "NYSE"}
     )
     run_mod.download_daily = lambda symbols, period="4y": {s: fake(s) for s in symbols}
-    run_mod.run(args.out, universe, today=dt.date(2026, 11, 28))
+    today = dt.date(2026, 11, 28)
+    written = [info(BY_ID["us"], run_mod.run(args.out, universe, today=today))]
+
+    # A few other markets so the market picker can be tried.
+    others = {
+        "crypto": [(f"{c}-USD", n) for c, n in [("BTC", "Bitcoin"), ("ETH", "Ethereum"), ("SOL", "Solana"),
+                                                 ("XRP", "XRP"), ("DOGE", "Dogecoin"), ("ADA", "Cardano")]],
+        "th": [(f"{c}.BK", f"Sample {c} PCL") for c in ["PTT", "AOT", "CPALL", "ADVANC", "KBANK", "SCB", "GULF"]],
+        "jp": [(f"{c}.T", n) for c, n in [("7203", "Toyota Motor"), ("6758", "Sony Group"), ("9984", "SoftBank Group"),
+                                           ("8306", "Mitsubishi UFJ"), ("6861", "Keyence")]],
+    }
+    for mid, items in others.items():
+        m = BY_ID[mid]
+        uni = pd.DataFrame({"symbol": [s for s, _ in items], "name": [n for _, n in items], "exchange": m.label})
+        scan = run_mod.run(
+            args.out / mid, uni, today=today, index_symbol=m.benchmark, index_name=m.benchmark_name,
+            sectors=m.sectors, rs_benchmarks=m.rs_benchmarks, volume_is_value=m.volume_is_value,
+            days_per_week=m.days_per_week,
+        )
+        written.append(info(m, scan))
+    run_mod._write(args.out / "markets.json", written)
 
 
 if __name__ == "__main__":

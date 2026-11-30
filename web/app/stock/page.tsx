@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import StageBadge from "@/components/StageBadge";
 import StageChart from "@/components/StageChart";
-import { useScan } from "@/components/useScan";
+import { useMarkets, useScan } from "@/components/useScan";
 import {
   fmtDate,
   fmtMoney,
@@ -37,19 +37,23 @@ function stageHistory(s: Series) {
 function StockView() {
   const params = useSearchParams();
   const symbol = (params.get("t") ?? "").toUpperCase();
-  const { scan } = useScan();
+  const market = params.get("m") || "us";
+  const { scan } = useScan(market);
+  const cur = useMarkets(market).info?.cur ?? "$";
   const [series, setSeries] = useState<Series | null | undefined>(undefined);
 
   useEffect(() => {
     if (!symbol) return;
     setSeries(undefined);
-    loadSeries(symbol).then(setSeries).catch(() => setSeries(null));
-  }, [symbol]);
+    loadSeries(symbol, market).then(setSeries).catch(() => setSeries(null));
+  }, [symbol, market]);
 
   const row: Row | undefined = useMemo(() => {
     if (!scan) return undefined;
+    const own = scan.rows.find((r) => r.t === symbol);
+    if (own) return own; // Bitcoin is both a crypto row and the crypto benchmark
     if (scan.market.index.t === symbol) return scan.market.index;
-    return scan.rows.find((r) => r.t === symbol) ?? scan.market.sectors.find((r) => r.t === symbol);
+    return scan.market.sectors.find((r) => r.t === symbol);
   }, [scan, symbol]);
 
   if (!symbol) return <div className="empty">ไม่ได้ระบุหุ้น</div>;
@@ -67,13 +71,13 @@ function StockView() {
       {row ? (
         <div className="facts">
           {[
-            ["ราคาปิด", `$${fmtPrice(row.c)}`],
+            ["ราคาปิด", `${cur}${fmtPrice(row.c)}`],
             ["อยู่ใน Stage นี้", row.wk ? `${row.wk} สัปดาห์` : "–"],
             ["ห่าง MA30", `${fmtNum(row.d, 1, true)}%`],
             ["ความชัน MA30 (4 สัปดาห์)", `${fmtNum(row.sl, 2, true)}%`],
             ["Mansfield RS", fmtNum(row.rs, 1, true)],
             ["วอลุ่มเทียบเฉลี่ย", `${fmtNum(row.vr, 1)}×`],
-            ["มูลค่าซื้อขาย/วัน", fmtMoney(row.dv)],
+            ["มูลค่าซื้อขาย/วัน", fmtMoney(row.dv, cur)],
           ].map(([k, v]) => (
             <div key={k} className="panel fact">
               <div className="k">{k}</div>
