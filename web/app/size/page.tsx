@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useScan } from "@/components/useScan";
+import { useMarkets, useScan } from "@/components/useScan";
 import { fmtNum, fmtPrice, loadSeries, type Series } from "@/lib/data";
 
 // Fixed-fractional sizing, same formula as the position-sizer skill:
@@ -38,7 +38,9 @@ interface Result {
 function Calculator() {
   const params = useSearchParams();
   const symbol = (params.get("t") ?? "").toUpperCase();
-  const { scan } = useScan();
+  const market = params.get("m") || "us";
+  const { scan } = useScan(market);
+  const cur = useMarkets(market).info?.cur ?? "$";
   const [series, setSeries] = useState<Series | null>(null);
 
   const [loaded, setLoaded] = useState(false);
@@ -70,10 +72,10 @@ function Calculator() {
 
   useEffect(() => {
     if (!symbol) return;
-    loadSeries(symbol)
+    loadSeries(symbol, market)
       .then(setSeries)
       .catch(() => setSeries(null));
-  }, [symbol]);
+  }, [symbol, market]);
 
   useEffect(() => {
     if (row?.c) setEntry(String(row.c));
@@ -124,7 +126,9 @@ function Calculator() {
     <>
       <h1>
         คำนวณขนาดไม้{" "}
-        {symbol ? <Link href={`/stock/?t=${encodeURIComponent(symbol)}`}>{symbol}</Link> : null}
+        {symbol ? (
+          <Link href={`/stock/?t=${encodeURIComponent(symbol)}${market !== "us" ? `&m=${market}` : ""}`}>{symbol}</Link>
+        ) : null}
       </h1>
       <p className="sub">
         บอกว่าควรซื้อกี่หุ้น ถ้าราคาลงไปถึงจุดตัดขาดทุนแล้วจะเสียเงินไม่เกินที่ตั้งไว้ สูตร: จำนวนหุ้น = เงินทุน × %
@@ -134,7 +138,7 @@ function Calculator() {
       <div className="calc">
         <form className="panel" onSubmit={(ev) => ev.preventDefault()}>
           <label>
-            เงินทุนทั้งพอร์ต ($)
+            เงินทุนทั้งพอร์ต ({cur})
             <input
               inputMode="decimal"
               value={account}
@@ -147,11 +151,11 @@ function Calculator() {
             <input inputMode="decimal" value={risk} onChange={(ev) => setRisk(ev.target.value)} />
           </label>
           <label>
-            ราคาซื้อ ($)
+            ราคาซื้อ ({cur})
             <input inputMode="decimal" value={entry} onChange={(ev) => setEntry(ev.target.value)} />
           </label>
           <label>
-            จุดตัดขาดทุน ($)
+            จุดตัดขาดทุน ({cur})
             <input inputMode="decimal" value={stop} onChange={(ev) => setStop(ev.target.value)} />
           </label>
           {ma || baseLow ? (
@@ -159,12 +163,14 @@ function Calculator() {
               <span className="note">ใช้ค่าจากกราฟ:</span>
               {ma ? (
                 <button type="button" onClick={() => setStop(String(ma))}>
-                  เส้น MA30 ${fmtPrice(ma)}
+                  เส้น MA30 {cur}
+                  {fmtPrice(ma)}
                 </button>
               ) : null}
               {baseLow ? (
                 <button type="button" onClick={() => setStop(String(baseLow))}>
-                  จุดต่ำสุด {baseWeeks} สัปดาห์ ${fmtPrice(baseLow)}
+                  จุดต่ำสุด {baseWeeks} สัปดาห์ {cur}
+                  {fmtPrice(baseLow)}
                 </button>
               ) : null}
             </div>
@@ -190,10 +196,10 @@ function Calculator() {
               <div className="big">{result.shares.toLocaleString()} หุ้น</div>
               <div className="facts">
                 {[
-                  ["ใช้เงิน", `$${fmtNum(result.cost, 0)}`],
+                  ["ใช้เงิน", `${cur}${fmtNum(result.cost, 0)}`],
                   ["คิดเป็น", `${fmtNum(result.pctAccount, 1)}% ของพอร์ต`],
-                  ["ถ้าโดนตัดขาดทุน เสีย", `$${fmtNum(result.loss, 0)}`],
-                  ["ระยะถึงจุดตัดขาดทุน", `$${fmtPrice(result.perShare)} (${fmtNum(result.stopPct, 1)}%)`],
+                  ["ถ้าโดนตัดขาดทุน เสีย", `${cur}${fmtNum(result.loss, 0)}`],
+                  ["ระยะถึงจุดตัดขาดทุน", `${cur}${fmtPrice(result.perShare)} (${fmtNum(result.stopPct, 1)}%)`],
                 ].map(([k, v]) => (
                   <div key={k} className="panel fact">
                     <div className="k">{k}</div>
