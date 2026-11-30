@@ -75,11 +75,13 @@ export function shardKey(symbol: string): string {
   return symbol.toUpperCase().slice(0, 2).replace(/[^A-Z0-9]/g, "_").padEnd(2, "_");
 }
 
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 let scanPromise: Promise<Scan> | null = null;
 
 export function loadScan(): Promise<Scan> {
   if (!scanPromise) {
-    scanPromise = fetch("/data/scan.json").then((r) => {
+    scanPromise = fetch(`${BASE}/data/scan.json`).then((r) => {
       if (!r.ok) throw new Error(`โหลด scan.json ไม่ได้ (${r.status})`);
       return r.json();
     });
@@ -89,7 +91,7 @@ export function loadScan(): Promise<Scan> {
 
 export async function loadSeries(symbol: string): Promise<Series | null> {
   const file = symbol.startsWith("^") || isMarketSymbol(symbol) ? "_market" : shardKey(symbol);
-  const r = await fetch(`/data/stocks/${file}.json`);
+  const r = await fetch(`${BASE}/data/stocks/${file}.json`);
   if (!r.ok) return null;
   const data = (await r.json()) as Record<string, Series>;
   return data[symbol] ?? null;
