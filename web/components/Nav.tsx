@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/", label: "สแกนหุ้น" },
   { href: "/signals/", label: "สัญญาณสัปดาห์นี้" },
   { href: "/market/", label: "ภาพรวมตลาด" },
+  { href: "/size/", label: "คำนวณขนาดไม้" },
 ];
 
 export default function Nav() {

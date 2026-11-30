@@ -2,9 +2,92 @@
 
 import Link from "next/link";
 import BreadthChart from "@/components/BreadthChart";
+import ScoreChart from "@/components/ScoreChart";
 import StageBadge from "@/components/StageBadge";
 import { useScan } from "@/components/useScan";
-import { fmtNum, fmtPrice, STAGE, type Stage } from "@/lib/data";
+import { fmtNum, fmtPrice, STAGE, type Health, type Rotation, type Stage } from "@/lib/data";
+
+const ZONE: Record<Health["zone"], { th: string; color: string; tint: string; hint: string }> = {
+  healthy: {
+    th: "แข็งแรง",
+    color: "var(--s2)",
+    tint: "var(--s2-tint)",
+    hint: "หุ้นส่วนใหญ่อยู่ในขาขึ้น เหมาะกับการหาหุ้น Stage 2 ที่เพิ่ง breakout",
+  },
+  neutral: {
+    th: "กลาง ๆ",
+    color: "var(--s3)",
+    tint: "var(--s3-tint)",
+    hint: "ตลาดผสม เลือกเฉพาะหุ้นที่ RS แข็งจริง และคุมขนาดไม้ให้เล็กลง",
+  },
+  weak: {
+    th: "อ่อนแอ",
+    color: "var(--s4)",
+    tint: "var(--s4-tint)",
+    hint: "หุ้นส่วนใหญ่อยู่ต่ำกว่า MA30 Weinstein แนะนำให้ระวังการซื้อใหม่",
+  },
+};
+
+const PARTS: { key: keyof Health["parts"]; th: string; help: string }[] = [
+  { key: "above", th: "หุ้นเหนือ MA30", help: "% ของหุ้นที่ราคาปิดอยู่เหนือเส้น 30 สัปดาห์" },
+  { key: "net", th: "Stage 2 สุทธิ", help: "(Stage 2 − Stage 4) เทียบจำนวนหุ้น แปลงเป็น 0–100" },
+  { key: "rs", th: "RS เป็นบวก", help: "% ของหุ้นที่ Mansfield RS มากกว่า 0" },
+  { key: "momentum", th: "แรงส่ง 4 สัปดาห์", help: "50 + 2.5 × (หุ้นเหนือ MA30 วันนี้ − 4 สัปดาห์ก่อน)" },
+];
+
+function HealthPanel({ health }: { health: Health }) {
+  const z = ZONE[health.zone];
+  return (
+    <div className="panel health">
+      <div className="score" style={{ background: z.tint, color: z.color }}>
+        <div className="num">{health.score}</div>
+        <div className="lbl">{z.th}</div>
+      </div>
+      <div className="body">
+        <div>
+          คะแนนสุขภาพตลาด (0–100)
+          {health.change !== null ? (
+            <span className={health.change >= 0 ? "pos" : "neg"}>
+              {" "}
+              {fmtNum(health.change, 0, true)} จาก 4 สัปดาห์ก่อน
+            </span>
+          ) : null}
+        </div>
+        <p className="note">{z.hint}</p>
+        <div className="parts">
+          {PARTS.map((p) => (
+            <div key={p.key} title={p.help}>
+              <div className="k">{p.th}</div>
+              <div className="v">{fmtNum(health.parts[p.key], 0)}</div>
+              <div className="bar">
+                <i style={{ width: `${health.parts[p.key] ?? 0}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="note">
+          คะแนน = ค่าเฉลี่ยของ 4 ส่วนนี้ (ชี้ที่แต่ละส่วนเพื่อดูสูตร) · ตั้งแต่ {health.healthy} ขึ้นไป = แข็งแรง · ต่ำกว่า{" "}
+          {health.weak} = อ่อนแอ
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function RotationPanel({ rotation }: { rotation: Rotation }) {
+  const riskOn = rotation.lead === "cyclical";
+  return (
+    <div className="panel" style={{ padding: "10px 12px", marginTop: 8 }}>
+      <strong className={riskOn ? "pos" : "neg"}>
+        {riskOn ? "กลุ่มวัฏจักรนำ (risk-on)" : "กลุ่มตั้งรับนำ (risk-off)"}
+      </strong>{" "}
+      <span className="note">
+        RS เฉลี่ยกลุ่มวัฏจักร ({rotation.groups.cyclical.join(", ")}) {fmtNum(rotation.cyclical, 1, true)} เทียบกลุ่มตั้งรับ (
+        {rotation.groups.defensive.join(", ")}) {fmtNum(rotation.defensive, 1, true)}
+      </span>
+    </div>
+  );
+}
 
 export default function MarketPage() {
   const { scan, error } = useScan();
@@ -40,13 +123,24 @@ export default function MarketPage() {
         ))}
       </div>
 
+      {scan.market.health ? (
+        <>
+          <h2>สุขภาพตลาด</h2>
+          <HealthPanel health={scan.market.health} />
+          <div className="panel" style={{ padding: 8, marginTop: 8 }}>
+            <ScoreChart history={scan.market.history} health={scan.market.health} />
+          </div>
+        </>
+      ) : null}
+
       <h2>สัดส่วนหุ้นในแต่ละ Stage ย้อนหลัง 52 สัปดาห์</h2>
       <div className="panel" style={{ padding: 8 }}>
         <BreadthChart history={scan.market.history} />
       </div>
 
       <h2>กลุ่มอุตสาหกรรม (SPDR sector ETF) เรียงตาม RS</h2>
-      <div className="panel table-wrap">
+      {scan.market.rotation ? <RotationPanel rotation={scan.market.rotation} /> : null}
+      <div className="panel table-wrap" style={{ marginTop: 8 }}>
         <table>
           <thead>
             <tr>

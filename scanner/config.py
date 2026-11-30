@@ -52,3 +52,25 @@ SECTOR_ETFS = {
     "XLRE": "Real Estate",
     "XLC": "Communication Services",
 }
+
+
+@dataclass(frozen=True)
+class BreadthParams:
+    """Fixed rules for the market health score on the market page (0-100)."""
+
+    # Momentum compares % of stocks above MA30 now with this many weeks ago.
+    momentum_weeks: int = 4
+    # Each 1-point change in % above MA30 moves the momentum part by this much
+    # from 50, so a 20-point swing reaches 0 or 100.
+    momentum_scale: float = 2.5
+    # Score at or above `healthy` = healthy market, below `weak` = weak market.
+    healthy: int = 60
+    weak: int = 40
+
+
+BREADTH = BreadthParams()
+
+# Sector ETFs split by how they behave through the economic cycle. Cyclicals
+# leading defensives (higher average RS) = money taking risk ("risk-on").
+CYCLICAL = ["XLK", "XLY", "XLF", "XLI", "XLB", "XLE", "XLC"]
+DEFENSIVE = ["XLP", "XLU", "XLV", "XLRE"]

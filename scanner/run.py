@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import breadth
 from .analyze import analyze, chart, summary
 from .config import DEFAULT, INDEX_NAME, INDEX_SYMBOL, SECTOR_ETFS
 from .fetch import download_daily
@@ -62,7 +63,7 @@ def run(out: Path, universe: pd.DataFrame, period: str = "4y", today: dt.date | 
 
     rows = []
     shards: dict[str, dict] = defaultdict(dict)
-    counts_by_week: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
+    counts_by_week: dict[str, dict] = defaultdict(lambda: {"s": [0, 0, 0, 0], "n": 0, "a": 0, "r": 0})
     failed = []
     for sym in symbols:
         daily = prices.get(sym)
@@ -82,9 +83,18 @@ def run(out: Path, universe: pd.DataFrame, period: str = "4y", today: dt.date | 
         rows.append(row)
         shards[shard_key(sym)][sym] = chart(df, p)
         if len(df) >= p.min_weeks:
-            for date, st in df["stage"].tail(52).items():
-                if pd.notna(st):
-                    counts_by_week[date.strftime("%Y-%m-%d")][int(st) - 1] += 1
+            # 52 weeks for the chart plus enough earlier weeks for the momentum part.
+            tail = df.tail(52 + breadth.BREADTH.momentum_weeks)
+            for date, st, close, ma, rs in zip(
+                tail.index, tail["stage"], tail["close"], tail["ma"], tail["rs"]
+            ):
+                if pd.isna(st):
+                    continue
+                wk = counts_by_week[date.strftime("%Y-%m-%d")]
+                wk["s"][int(st) - 1] += 1
+                wk["n"] += 1
+                wk["a"] += int(pd.notna(ma) and close > ma)
+                wk["r"] += int(pd.notna(rs) and rs > 0)
 
     as_of = market_out[INDEX_SYMBOL]["date"]
     # Stocks with no bar in the latest week (halted or delisted) are left out.
@@ -95,9 +105,9 @@ def run(out: Path, universe: pd.DataFrame, period: str = "4y", today: dt.date | 
     for r in rows:
         if r["st"]:
             counts[r["st"] - 1] += 1
-    history = [
-        {"w": w, "s": c} for w, c in sorted(counts_by_week.items()) if w <= as_of
-    ][-52:]
+    history = [{"w": w, **c} for w, c in sorted(counts_by_week.items()) if w <= as_of]
+    breadth.add_scores(history)
+    history = history[-52:]
 
     index_entry = {k: v for k, v in market_out[INDEX_SYMBOL].items() if k != "chart"}
     sectors = [
@@ -105,11 +115,19 @@ def run(out: Path, universe: pd.DataFrame, period: str = "4y", today: dt.date | 
         for s in SECTOR_ETFS
         if s in market_out
     ]
+    health = breadth.summary(history)
     scan = {
         "as_of": as_of,
         "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
         "params": p.__dict__,
-        "market": {"index": index_entry, "sectors": sectors, "counts": counts, "history": history},
+        "market": {
+            "index": index_entry,
+            "sectors": sectors,
+            "counts": counts,
+            "history": history,
+            "health": health,
+            "rotation": breadth.rotation(sectors),
+        },
         "rows": rows,
         "missing": len(failed),
     }

@@ -44,6 +44,12 @@ def test_full_run_writes_scan_and_shards(tmp_path, monkeypatch):
     assert data["market"]["counts"] == [0, 1, 0, 1]
     assert len(data["market"]["sectors"]) == 11
     assert data["market"]["history"][-1]["w"] == "2026-11-27"
+    last = data["market"]["history"][-1]
+    assert last["n"] == 2 and last["a"] == 1 and last["r"] == 1
+    assert len(data["market"]["history"]) == 52
+    health = data["market"]["health"]
+    assert 0 <= health["score"] <= 100 and health["parts"]["momentum"] is not None
+    assert data["market"]["rotation"]["lead"] in ("cyclical", "defensive")
 
     up = json.loads((tmp_path / "stocks" / "UP.json").read_text())["UP"]
     assert len(up["w"]) == 156 and up["st"][-1] == 2
