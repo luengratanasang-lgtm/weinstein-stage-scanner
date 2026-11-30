@@ -1,0 +1,62 @@
+name: Weekly scan
+
+on:
+  schedule:
+    # Saturday 02:00 UTC = after the Friday US close (Saturday 09:00 Thailand)
+    - cron: "0 2 * * 6"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Scan only the first N stocks (blank = whole market)"
+        required: false
+
+concurrency:
+  group: weekly-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Scan the market
+        run: |
+          if [ -n "${{ github.event.inputs.limit }}" ]; then
+            python -m scanner.run --out web/public/data --limit "${{ github.event.inputs.limit }}"
+          else
+            python -m scanner.run --out web/public/data
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+
+      - name: Deploy to Vercel
+        if: env.VERCEL_TOKEN != ''
+        # The folder name becomes the Vercel project name on the first deploy.
+        run: |
+          cp -r web/out stage-scanner
+          npx --yes vercel@68.0.0 deploy stage-scanner --prod --yes --token "$VERCEL_TOKEN"
+
+      - name: Keep the built site as a download (when Vercel is not set up)
+        if: env.VERCEL_TOKEN == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: web/out
+          retention-days: 14
