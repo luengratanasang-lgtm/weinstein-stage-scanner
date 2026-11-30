@@ -9,6 +9,7 @@ import StageChart from "@/components/StageChart";
 import { useMarkets, useScan } from "@/components/useScan";
 import IndicatorPicker, { useIndicators } from "@/components/IndicatorPicker";
 import TradingViewWidget, { tvSymbol } from "@/components/TradingViewWidget";
+import WatchStar from "@/components/WatchStar";
 import {
   fmtDate,
   fmtMoney,
@@ -101,6 +102,7 @@ function StockView() {
   return (
     <>
       <h1>
+        <WatchStar t={symbol} m={market} st={row?.st ?? null} />
         {symbol} {row ? <StageBadge stage={row.st} strong={row.rs === null ? undefined : row.rs > 0} /> : null}
       </h1>
       <p className="sub">
