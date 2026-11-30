@@ -40,19 +40,47 @@ function ScanView() {
   const router = useRouter();
   const cur = info?.cur ?? "$";
 
-  const [stage, setStage] = useState<Stage | 0>(2);
-  const [sig, setSig] = useState<SigFilter>("all");
-  const [minPrice, setMinPrice] = useState(info?.min_price ?? 5);
-  const [minValue, setMinValue] = useState(info?.min_value_m ?? 1);
-  const [rsPositive, setRsPositive] = useState(false);
-  const [query, setQuery] = useState("");
+  // Filters live in the URL, so "back" from a stock page (or a bookmark) keeps
+  // them. A filter left at its default is left out of the URL; the market's own
+  // defaults apply to price and traded value.
+  const num = (k: string, fallback: number) => {
+    const v = params.get(k);
+    return v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : fallback;
+  };
+  const stageParam = num("s", 2);
+  const stage = ([0, 1, 2, 3, 4].includes(stageParam) ? stageParam : 2) as Stage | 0;
+  const sigParam = params.get("sig");
+  const sig: SigFilter = sigParam === "breakout" || sigParam === "breakdown" || sigParam === "changed" ? sigParam : "all";
+  const minPrice = num("p", info?.min_price ?? 5);
+  const minValue = num("v", info?.min_value_m ?? 1);
+  const rsPositive = params.get("rs") === "1";
+  const [query, setQueryState] = useState(() => params.get("q") ?? "");
 
-  // Each market has its own default filters (prices are in its own currency).
+  const setParams = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null || v === "") next.delete(k);
+      else next.set(k, v);
+    }
+    const qs = next.toString();
+    // replaceState updates useSearchParams without a page load or a new history entry.
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  };
+  const setStage = (s: Stage | 0) => setParams({ s: s === 2 ? null : String(s) });
+  const setSig = (v: SigFilter) => setParams({ sig: v === "all" ? null : v });
+  // An emptied box counts as 0 (as before), so the market default does not jump back in.
+  const setMinPrice = (v: string) => setParams({ p: v === "" ? "0" : v });
+  const setMinValue = (v: string) => setParams({ v: v === "" ? "0" : v });
+  const setRsPositive = (on: boolean) => setParams({ rs: on ? "1" : null });
+  const setQuery = (q: string) => {
+    setQueryState(q);
+    setParams({ q: q.trim() ? q : null });
+  };
+  // The market picker starts a fresh URL; keep a search that is still in the box.
   useEffect(() => {
-    if (!info) return;
-    setMinPrice(info.min_price);
-    setMinValue(info.min_value_m);
-  }, [info?.id, info?.min_price, info?.min_value_m]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (query.trim()) setParams({ q: query });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [market]);
 
   const liquid = useMemo(() => {
     if (!scan) return [];
@@ -174,7 +202,7 @@ function ScanView() {
         </label>
         <label>
           ราคาขั้นต่ำ ({cur})
-          <input type="number" min={0} value={minPrice} onChange={(e) => setMinPrice(Number(e.target.value))} />
+          <input type="number" min={0} value={minPrice} onChange={(e) => setMinPrice(e.target.value)} />
         </label>
         <label>
           มูลค่าซื้อขาย/วัน ขั้นต่ำ (ล้าน {cur})
@@ -183,7 +211,7 @@ function ScanView() {
             min={0}
             step={0.5}
             value={minValue}
-            onChange={(e) => setMinValue(Number(e.target.value))}
+            onChange={(e) => setMinValue(e.target.value)}
           />
         </label>
         <label className="check">
@@ -214,7 +242,7 @@ function ScanView() {
           />
         </>
       ) : (
-        <StockTable key={`list-${market}`} rows={rows} market={market} cur={cur} />
+        <StockTable key={`list-${market}`} rows={rows} market={market} cur={cur} stateKey={`scan-${market}`} />
       )}
       <p className="sub" style={{ marginTop: 12 }}>
         สแกน {scan.rows.length.toLocaleString()} ตัว · ดึงข้อมูลไม่ได้ {scan.missing.toLocaleString()} ตัว · อัปเดต{" "}

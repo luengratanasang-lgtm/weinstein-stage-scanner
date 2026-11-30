@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import StageBadge from "./StageBadge";
+import { StarButton } from "./WatchStar";
 import { fmtMoney, fmtNum, fmtPrice, NOTE_TH, SIGNAL_TH, stockHref, type Row } from "@/lib/data";
+import { useWatchlist, watchKey } from "@/lib/watchlist";
 
 type Key = "t" | "st" | "wk" | "c" | "d" | "sl" | "rs" | "vr" | "dv";
 
@@ -18,6 +20,28 @@ const COLS: { key: Key; label: string; title?: string; left?: boolean }[] = [
   { key: "vr", label: "วอลุ่ม ×", title: "วอลุ่มสัปดาห์นี้เทียบค่าเฉลี่ย 4 สัปดาห์ก่อน" },
   { key: "dv", label: "มูลค่า/วัน", title: "มูลค่าซื้อขายเฉลี่ยต่อวัน 4 สัปดาห์ล่าสุด" },
 ];
+
+type SortState = { key: Key; desc: boolean } | null;
+interface Saved {
+  sort: SortState;
+  page: number;
+  sig: string; // which rows the page number belongs to
+}
+
+/** Sort and page for ``stateKey``, kept for this browser tab so "back" returns to them. */
+function loadSaved(stateKey?: string): Saved | null {
+  if (!stateKey) return null;
+  try {
+    const raw = sessionStorage.getItem(`table:${stateKey}`);
+    return raw ? (JSON.parse(raw) as Saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+function rowsSig(rows: Row[]): string {
+  return `${rows.length}:${rows[0]?.t ?? ""}:${rows[rows.length - 1]?.t ?? ""}`;
+}
 
 function cmp(a: Row, b: Row, key: Key): number {
   const x = a[key];
@@ -36,6 +60,9 @@ export default function StockTable({
   market = "us",
   cur = "$",
   curByMarket,
+  stateKey,
+  highlight,
+  extra,
 }: {
   rows: Row[];
   pageSize?: number;
@@ -47,13 +74,50 @@ export default function StockTable({
   cur?: string;
   /** Currency sign per market id, for search results that mix markets. */
   curByMarket?: Record<string, string>;
+  /** Remember sort and page under this name while the tab is open. */
+  stateKey?: string;
+  /** Rows to tint (e.g. stocks that changed stage). */
+  highlight?: (r: Row) => boolean;
+  /** Extra text at the end of the notes cell. */
+  extra?: (r: Row) => ReactNode;
 }) {
   const curOf = (r: Row) => (r.m && curByMarket?.[r.m]) ?? cur;
-  const [sort, setSort] = useState<{ key: Key; desc: boolean } | null>(
-    initialSort ? { key: initialSort, desc: true } : null,
-  );
+  const watch = useWatchlist();
+  const watched = useMemo(() => new Set(watch.items.map((x) => watchKey(x.t, x.m))), [watch.items]);
+  const [sort, setSort] = useState<SortState>(initialSort ? { key: initialSort, desc: true } : null);
   const [page, setPage] = useState(0);
-  useEffect(() => setPage(0), [rows]);
+  const restored = useRef(false);
+
+  // Back from a stock page: put sort and page back as they were.
+  useEffect(() => {
+    const saved = loadSaved(stateKey);
+    if (saved) {
+      setSort(saved.sort);
+      if (saved.sig === rowsSig(rows)) setPage(saved.page);
+    }
+    restored.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey]);
+
+  // New rows (another filter) start from page 1, unless they are the rows the
+  // saved page belongs to.
+  const sig = rowsSig(rows);
+  const lastSig = useRef(sig);
+  useEffect(() => {
+    if (lastSig.current === sig) return;
+    lastSig.current = sig;
+    const saved = loadSaved(stateKey);
+    setPage(saved && saved.sig === sig ? saved.page : 0);
+  }, [sig, stateKey]);
+
+  useEffect(() => {
+    if (!stateKey || !restored.current) return;
+    try {
+      sessionStorage.setItem(`table:${stateKey}`, JSON.stringify({ sort, page, sig } satisfies Saved));
+    } catch {
+      // storage unavailable
+    }
+  }, [stateKey, sort, page, sig]);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -92,8 +156,13 @@ export default function StockTable({
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={r.t}>
+              <tr key={`${r.m ?? market}:${r.t}`} className={highlight?.(r) ? "hl" : undefined}>
                 <td className="l">
+                  <StarButton
+                    t={r.t}
+                    on={watched.has(watchKey(r.t, r.m ?? market))}
+                    onToggle={() => watch.toggle(r.t, r.m ?? market, r.st)}
+                  />
                   <Link href={stockHref(r.t, r.m ?? market)}>
                     <strong>{r.t}</strong>
                   </Link>
@@ -122,6 +191,7 @@ export default function StockTable({
                   {r.sig ? <span className={`sig ${r.sig}`}>{SIGNAL_TH[r.sig]}</span> : null}{" "}
                   {r.chg && r.prev ? <span className="note">จาก Stage {r.prev}</span> : null}{" "}
                   {r.note ? <span className="note">{NOTE_TH[r.note] ?? r.note}</span> : null}
+                  {extra ? <> {extra(r)}</> : null}
                 </td>
               </tr>
             ))}

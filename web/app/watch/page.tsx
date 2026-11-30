@@ -1,0 +1,189 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import StockTable from "@/components/StockTable";
+import { useMarkets } from "@/components/useScan";
+import { fmtDate, loadScan, stockHref, type Row, type Stage } from "@/lib/data";
+import { decodeList, encodeList, useWatchlist, watchKey, type WatchItem } from "@/lib/watchlist";
+
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+/** Latest scan row of every watched stock, by "market:ticker". */
+function useWatchRows(items: WatchItem[]) {
+  const [rows, setRows] = useState<Record<string, Row> | null>(null);
+  const marketIds = useMemo(() => [...new Set(items.map((x) => x.m))].sort().join(","), [items]);
+  useEffect(() => {
+    let live = true;
+    const ids = marketIds ? marketIds.split(",") : [];
+    Promise.all(
+      ids.map((m) =>
+        loadScan(m)
+          .then((s) => s.rows.map((r) => ({ ...r, m })))
+          .catch(() => [] as Row[]),
+      ),
+    ).then((parts) => {
+      if (!live) return;
+      const out: Record<string, Row> = {};
+      for (const r of parts.flat()) out[watchKey(r.t, r.m)] = r;
+      setRows(out);
+    });
+    return () => {
+      live = false;
+    };
+  }, [marketIds]);
+  return rows;
+}
+
+function WatchView() {
+  const watch = useWatchlist();
+  const { items } = watch;
+  const { markets } = useMarkets();
+  const curByMarket = useMemo(() => Object.fromEntries(markets.map((m) => [m.id, m.cur])), [markets]);
+  const byKey = useWatchRows(items);
+  const added = useMemo(() => Object.fromEntries(items.map((x) => [watchKey(x.t, x.m), x])), [items]);
+
+  // Entries added from a shared link (or before the scan loaded) get today's stage.
+  useEffect(() => {
+    if (!byKey) return;
+    const stages: Record<string, Stage | null> = {};
+    for (const x of items) if (x.st === null) stages[watchKey(x.t, x.m)] = byKey[watchKey(x.t, x.m)]?.st ?? null;
+    watch.setStages(stages);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [byKey]);
+
+  const rows = useMemo(
+    () => (byKey ? items.map((x) => byKey[watchKey(x.t, x.m)]).filter((r): r is Row => !!r) : []),
+    [byKey, items],
+  );
+  const missing = byKey ? items.filter((x) => !byKey[watchKey(x.t, x.m)]) : [];
+  const sinceAdded = (r: Row) => {
+    const a = added[watchKey(r.t, r.m ?? "us")];
+    return a && a.st !== null && r.st !== null && a.st !== r.st ? a : null;
+  };
+  const changedNow = rows.filter((r) => r.chg);
+  const changedSince = rows.filter((r) => !r.chg && sinceAdded(r));
+
+  // Shared link: /watch/?add=us:AAPL,th:PTT.BK
+  const params = useSearchParams();
+  const incoming = useMemo(() => decodeList(params.get("add") ?? ""), [params]);
+  const newOnes = incoming.filter((x) => !added[watchKey(x.t, x.m)]);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const shareLink = () => {
+    const url = `${window.location.origin}${BASE}/watch/?add=${encodeURIComponent(encodeList(items))}`;
+    navigator.clipboard
+      ?.writeText(url)
+      .then(() => setCopied("คัดลอกลิงก์แล้ว เปิดลิงก์นี้บนเครื่องอื่นเพื่อเพิ่มรายชื่อเดียวกัน"))
+      .catch(() => setCopied(url));
+    if (!navigator.clipboard) setCopied(url);
+  };
+
+  const extra = (r: Row) => {
+    const a = added[watchKey(r.t, r.m ?? "us")];
+    if (!a) return null;
+    const moved = sinceAdded(r);
+    return (
+      <span className="note" title={`เพิ่มเมื่อ ${fmtDate(a.at)}`}>
+        {moved ? `ตอนเพิ่มเป็น Stage ${moved.st}` : `เพิ่ม ${fmtDate(a.at)}`}
+      </span>
+    );
+  };
+  const table = { market: "us", cur: "$", curByMarket, extra, pageSize: 100 };
+
+  return (
+    <>
+      <h1>Watchlist</h1>
+      <p className="sub">
+        กด ☆ หน้าหุ้นตัวใดก็ได้ (ในตารางสแกนหรือหน้าหุ้น) เพื่อเพิ่ม · รายชื่อเก็บในเบราว์เซอร์นี้เท่านั้น ·
+        แถวสีเหลือง = Stage เปลี่ยนสัปดาห์นี้ หรือต่างจากตอนที่เพิ่ม
+      </p>
+
+      {newOnes.length ? (
+        <div className="panel watchbar" style={{ padding: 12 }}>
+          <span>
+            ลิงก์นี้มีหุ้นที่ยังไม่อยู่ใน watchlist {newOnes.length} ตัว:{" "}
+            {newOnes
+              .slice(0, 12)
+              .map((x) => x.t)
+              .join(", ")}
+            {newOnes.length > 12 ? " …" : ""}
+          </span>
+          <button onClick={() => watch.addMany(newOnes)}>เพิ่มทั้งหมด</button>
+        </div>
+      ) : null}
+
+      {items.length ? (
+        <div className="watchbar">
+          <button onClick={shareLink}>คัดลอกลิงก์ไปเปิดบนเครื่องอื่น</button>
+          <button
+            onClick={() => {
+              if (confirmClear) {
+                watch.clear();
+                setConfirmClear(false);
+              } else setConfirmClear(true);
+            }}
+            onBlur={() => setConfirmClear(false)}
+          >
+            {confirmClear ? "กดอีกครั้งเพื่อลบทั้งหมด" : "ลบทั้งหมด"}
+          </button>
+          {copied ? <span className="note" style={{ wordBreak: "break-all" }}>{copied}</span> : null}
+        </div>
+      ) : null}
+
+      {!items.length ? (
+        <div className="empty">
+          ยังไม่มีหุ้นใน watchlist · ไปที่ <Link href="/">หน้าสแกน</Link> แล้วกด ☆ หน้าชื่อหุ้น
+        </div>
+      ) : !byKey ? (
+        <div className="empty">กำลังโหลด…</div>
+      ) : (
+        <>
+          <h2>เปลี่ยน Stage สัปดาห์นี้ ({changedNow.length})</h2>
+          <StockTable {...table} rows={changedNow} highlight={() => true} emptyText="สัปดาห์นี้ไม่มีตัวไหนเปลี่ยน Stage" />
+
+          {changedSince.length ? (
+            <>
+              <h2>Stage ต่างจากตอนที่เพิ่ม ({changedSince.length})</h2>
+              <StockTable {...table} rows={changedSince} highlight={() => true} />
+            </>
+          ) : null}
+
+          <h2>ทั้งหมด ({rows.length})</h2>
+          <StockTable
+            {...table}
+            rows={rows}
+            initialSort={null}
+            stateKey="watch"
+            highlight={(r) => r.chg || !!sinceAdded(r)}
+          />
+
+          {missing.length ? (
+            <p className="sub" style={{ marginTop: 12 }}>
+              ไม่พบในการสแกนล่าสุด {missing.length} ตัว (อาจหยุดซื้อขายหรือดึงข้อมูลไม่ได้):{" "}
+              {missing.map((x, i) => (
+                <span key={watchKey(x.t, x.m)}>
+                  {i ? ", " : ""}
+                  <Link href={stockHref(x.t, x.m)}>{x.t}</Link>{" "}
+                  <button className="star on" title="เอาออก" onClick={() => watch.toggle(x.t, x.m)}>
+                    ★
+                  </button>
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
+
+export default function WatchPage() {
+  return (
+    <Suspense fallback={<div className="empty">กำลังโหลด…</div>}>
+      <WatchView />
+    </Suspense>
+  );
+}
