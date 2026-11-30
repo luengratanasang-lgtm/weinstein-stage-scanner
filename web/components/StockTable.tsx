@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import StageBadge from "./StageBadge";
 import { fmtMoney, fmtNum, fmtPrice, NOTE_TH, SIGNAL_TH, type Row } from "@/lib/data";
 
@@ -36,13 +36,18 @@ export default function StockTable({
 }: {
   rows: Row[];
   pageSize?: number;
-  initialSort?: Key;
+  /** null keeps the order of `rows` until a column header is clicked. */
+  initialSort?: Key | null;
   emptyText?: string;
 }) {
-  const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: initialSort, desc: true });
+  const [sort, setSort] = useState<{ key: Key; desc: boolean } | null>(
+    initialSort ? { key: initialSort, desc: true } : null,
+  );
   const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [rows]);
 
   const sorted = useMemo(() => {
+    if (!sort) return rows;
     const out = [...rows].sort((a, b) => cmp(a, b, sort.key));
     if (sort.desc) out.reverse();
     // keep nulls last either way
@@ -55,7 +60,7 @@ export default function StockTable({
 
   const clickSort = (key: Key) => {
     setPage(0);
-    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "t" }));
+    setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: key !== "t" }));
   };
 
   if (!rows.length) return <div className="empty">{emptyText}</div>;
@@ -69,7 +74,7 @@ export default function StockTable({
               {COLS.map((c) => (
                 <th key={c.key} className={c.left ? "l" : ""} title={c.title} onClick={() => clickSort(c.key)}>
                   {c.label}
-                  {sort.key === c.key ? (sort.desc ? " ▾" : " ▴") : ""}
+                  {sort?.key === c.key ? (sort.desc ? " ▾" : " ▴") : ""}
                 </th>
               ))}
               <th className="l">สัญญาณ / หมายเหตุ</th>

@@ -1,14 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import StockTable from "@/components/StockTable";
 import { useScan } from "@/components/useScan";
 import { STAGE, type Stage } from "@/lib/data";
+import { normalizeQuery, searchRows } from "@/lib/search";
 
 type SigFilter = "all" | "breakout" | "breakdown" | "changed";
 
 export default function ScanPage() {
   const { scan, error } = useScan();
+  const router = useRouter();
   const [stage, setStage] = useState<Stage | 0>(2);
   const [sig, setSig] = useState<SigFilter>("all");
   const [minPrice, setMinPrice] = useState(5);
@@ -29,10 +32,13 @@ export default function ScanPage() {
     return c;
   }, [liquid]);
 
+  // A search looks through every scanned stock and ignores the filters below,
+  // so a cheap or thinly traded stock can still be found by name.
+  const searching = normalizeQuery(query) !== "";
+  const found = useMemo(() => (scan && searching ? searchRows(scan.rows, query) : []), [scan, query, searching]);
+
   const rows = useMemo(() => {
-    const q = query.trim().toUpperCase();
     return liquid.filter((r) => {
-      if (q) return r.t.includes(q) || r.n.toUpperCase().includes(q);
       if (stage && r.st !== stage) return false;
       if (sig === "breakout" && r.sig !== "breakout") return false;
       if (sig === "breakdown" && r.sig !== "breakdown") return false;
@@ -40,7 +46,11 @@ export default function ScanPage() {
       if (rsPositive && !(r.rs !== null && r.rs > 0)) return false;
       return true;
     });
-  }, [liquid, stage, sig, rsPositive, query]);
+  }, [liquid, stage, sig, rsPositive]);
+
+  const openTop = () => {
+    if (found.length) router.push(`/stock/?t=${encodeURIComponent(found[0].t)}`);
+  };
 
   if (error) return <div className="empty">{error}. รันงานสแกนก่อน (ดู README)</div>;
   if (!scan) return <div className="empty">กำลังโหลด…</div>;
@@ -53,15 +63,15 @@ export default function ScanPage() {
       </p>
 
       <div className="tiles">
-        <button className={`tile ${stage === 0 ? "on" : ""}`} onClick={() => setStage(0)}>
+        <button className={`tile ${stage === 0 && !searching ? "on" : ""}`} onClick={() => { setStage(0); setQuery(""); }}>
           <div className="num">{liquid.length.toLocaleString()}</div>
           <div className="lbl">ทุก Stage (ผ่านตัวกรอง)</div>
         </button>
         {([1, 2, 3, 4] as Stage[]).map((s) => (
           <button
             key={s}
-            className={`tile ${stage === s ? "on" : ""}`}
-            onClick={() => setStage(s)}
+            className={`tile ${stage === s && !searching ? "on" : ""}`}
+            onClick={() => { setStage(s); setQuery(""); }}
             style={{ borderLeft: `4px solid ${STAGE[s].color}` }}
           >
             <div className="num">{counts[s - 1].toLocaleString()}</div>
@@ -75,7 +85,19 @@ export default function ScanPage() {
       <div className="panel filters">
         <label>
           ค้นหา
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="รหัสหรือชื่อ" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") openTop();
+              if (e.key === "Escape") setQuery("");
+            }}
+            placeholder="เช่น AAPL หรือ Apple"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
         </label>
         <label>
           สัญญาณ
@@ -100,7 +122,22 @@ export default function ScanPage() {
         </label>
       </div>
 
-      <StockTable rows={rows} />
+      {searching ? (
+        <>
+          <p className="sub">
+            ผลค้นหา “{query.trim()}” จากหุ้นที่สแกนทั้งหมด {found.length.toLocaleString()} ตัว (ไม่ใช้ตัวกรองด้านบน) ·
+            กด Enter เพื่อเปิดตัวแรก
+          </p>
+          <StockTable
+            key="search"
+            rows={found}
+            initialSort={null}
+            emptyText="ไม่พบหุ้นนี้ อาจเป็น ETF/กองทุน หุ้นบุริมสิทธิ์ หรือหุ้นที่ไม่ได้อยู่ใน NYSE/Nasdaq ซึ่งเว็บไม่ได้สแกน"
+          />
+        </>
+      ) : (
+        <StockTable key="list" rows={rows} />
+      )}
       <p className="sub" style={{ marginTop: 12 }}>
         สแกน {scan.rows.length.toLocaleString()} ตัว · ดึงข้อมูลไม่ได้ {scan.missing.toLocaleString()} ตัว · อัปเดต{" "}
         {scan.generated}
