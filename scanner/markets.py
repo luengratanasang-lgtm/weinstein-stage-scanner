@@ -48,7 +48,7 @@ def load_etf() -> pd.DataFrame:
 
 COINGECKO_URL = (
     "https://api.coingecko.com/api/v3/coins/markets"
-    "?vs_currency=usd&order=market_cap_desc&per_page=200&page=1"
+    "?vs_currency=usd&order=market_cap_desc&per_page=250&page=1"
 )
 
 # Used when CoinGecko cannot be reached: large coins with long Yahoo histories.
@@ -72,15 +72,23 @@ STABLE = re.compile(r"USD|EUR|^DAI$|^GHO$|FRAX|^UST|XAUT|PAXG", re.IGNORECASE)
 WRAPPED = re.compile(r"wrapped|staked|bridged|restaking|liquid staking|\bdollar\b|\beuro\b", re.IGNORECASE)
 
 
-def pick_coins(coins: list[dict], top: int = 100) -> pd.DataFrame:
-    """Top coins by market cap, without stablecoins, wrapped or staked tokens."""
+# Tokenized funds, bonds and commodities are listed as coins but are not crypto.
+RWA = re.compile(r"treasur|government|t-?bill|\bfund\b|yield|money market|tokenized|\bgold\b|\bsilver\b|\bcredit\b|\bclo\b", re.IGNORECASE)
+
+
+def pick_coins(coins: list[dict], top: int = 150) -> pd.DataFrame:
+    """Top coins by market cap, without stablecoins, wrapped or staked tokens.
+
+    More than 100 are listed because Yahoo has no daily prices for a good share
+    of newer coins; about 100 end up on the site.
+    """
     out = []
     for c in coins:
         sym = str(c.get("symbol", "")).upper()
         name = str(c.get("name", ""))
         if not sym or not re.fullmatch(r"[A-Z0-9]{2,10}", sym):
             continue
-        if STABLE.search(sym) or WRAPPED.search(name) or re.search(r"\bUSD\b", name):
+        if STABLE.search(sym) or WRAPPED.search(name) or RWA.search(name) or re.search(r"\bUSD\b", name):
             continue
         price = c.get("current_price")
         out.append({"symbol": f"{sym}-USD", "name": name, "exchange": "Crypto", "price": price})
@@ -302,7 +310,7 @@ MARKETS: list[Market] = [
     Market("us", "หุ้นสหรัฐ (NYSE + Nasdaq)", "สหรัฐ", load_us, INDEX_SYMBOL, INDEX_NAME, "USD", "$",
            5, 1, sectors=SECTOR_ETFS),
     Market("etf", "ETF / กองทุนในตลาดสหรัฐ", "สหรัฐ", load_etf, INDEX_SYMBOL, INDEX_NAME, "USD", "$", 5, 1),
-    Market("crypto", "คริปโต (100 อันดับแรก)", "คริปโต", load_crypto, "BTC-USD", "Bitcoin", "USD", "$",
+    Market("crypto", "คริปโต (อันดับต้น ๆ ตามมูลค่าตลาด)", "คริปโต", load_crypto, "BTC-USD", "Bitcoin", "USD", "$",
            rs_benchmarks={"BTC-USD": INDEX_SYMBOL}, volume_is_value=True, days_per_week=7),
     Market("th", "หุ้นไทย (SET + mai)", "เอเชีย", load_thai, "^SET.BK", "SET Index", "THB", "฿",
            benchmark_fallbacks={"^SET50.BK": "SET50 Index", "TDEX.BK": "ThaiDEX SET50 ETF"}),

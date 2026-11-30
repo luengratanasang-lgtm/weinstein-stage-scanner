@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | us | หุ้นสามัญ NYSE + Nasdaq | Nasdaq Trader symbol directory | S&P 500 |
 | etf | ETF ในตลาดสหรัฐ | Nasdaq Trader (ETF = Y) | S&P 500 |
-| crypto | คริปโต 100 อันดับแรกตามมูลค่าตลาด ไม่รวม stablecoin และเหรียญ wrapped/staked | CoinGecko (ถ้าใช้ไม่ได้ใช้รายชื่อสำรอง 50 เหรียญในโค้ด) | Bitcoin (Bitcoin เทียบ S&P 500) |
+| crypto | คริปโต 150 อันดับแรกตามมูลค่าตลาด ไม่รวม stablecoin เหรียญ wrapped/staked และกองทุนแบบโทเคน (Yahoo มีข้อมูลราว 100 ตัว) | CoinGecko (ถ้าใช้ไม่ได้ใช้รายชื่อสำรอง 50 เหรียญในโค้ด) | Bitcoin (Bitcoin เทียบ S&P 500) |
 | th | หุ้นไทย SET + mai | ไฟล์รายชื่อบริษัทจดทะเบียนของ SET (สำรอง: SET100 จาก Wikipedia) | SET Index |
 | jp, hk, in, sg, au, uk, de, fr, ca | หุ้นใน Nikkei 225, Hang Seng, Nifty 50, STI, ASX 200, FTSE 100, DAX, CAC 40, TSX 60 | ตารางสมาชิกดัชนีใน Wikipedia | ดัชนีของตลาดนั้น |
 
