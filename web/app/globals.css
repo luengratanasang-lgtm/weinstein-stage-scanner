@@ -111,13 +111,11 @@ tbody tr:hover { background: var(--bg); }
 /* Stock page: tabs, indicator picker, TradingView widgets */
 :root { --ind-sma: #8b3fc4; --ind-ema: #d0661a; --ind-bb: #7a7a72; }
 .chart { --chart-base: 560px; }
-.panel > .tradingview-widget-container { --tv-chart-h: 640px; }
 @media (prefers-color-scheme: dark) {
   :root { --ind-sma: #c08cf0; --ind-ema: #f0a060; --ind-bb: #a9a89f; }
 }
 @media (max-width: 640px) {
   .chart { --chart-base: 460px; }
-  .panel > .tradingview-widget-container { --tv-chart-h: 520px; }
 }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 12px 0 8px; border-bottom: 1px solid var(--border); }
 .tabs button {
@@ -148,8 +146,8 @@ tbody tr:hover { background: var(--bg); }
 .checks td:last-child { white-space: nowrap; }
 .checks td:first-child { width: 20px; text-align: center; font-weight: 700; }
 .checks .ok { color: var(--s2); } .checks .bad { color: var(--s4); } .checks .na { color: var(--muted); }
-.tvinfo { margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); }
-.tvinfo .panel, .panel:has(> .tradingview-widget-container) { overflow: hidden; }
+.tvinfo { margin-top: 12px; }
+.panel:has(> .tradingview-widget-container) { overflow: hidden; }
 
 .empty { padding: 24px; color: var(--muted); text-align: center; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
