@@ -5,7 +5,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import MarketPicker from "@/components/MarketPicker";
 import StockTable from "@/components/StockTable";
 import { useMarkets, useScan } from "@/components/useScan";
-import { loadScan, STAGE, stockHref, type MarketInfo, type Row, type Stage } from "@/lib/data";
+import { FilterChip, Icon, PageHead, Panel, StatTile } from "@/components/ui";
+import { fmtDate, loadScan, STAGE, stockHref, type MarketInfo, type Row, type Stage } from "@/lib/data";
 import { normalizeQuery, searchRows } from "@/lib/search";
 
 type SigFilter = "all" | "breakout" | "breakdown" | "changed";
@@ -121,133 +122,196 @@ function ScanView() {
   };
 
   const picker = <MarketPicker markets={markets} value={market} />;
+  const head = (
+    <PageHead
+      eyebrow={`${info?.label ?? "หุ้น"} · กราฟรายสัปดาห์`}
+      title="สแกนหุ้นตามสเตจ"
+      subtitle={
+        scan
+          ? `ปิดตลาด ${fmtDate(scan.as_of)} · MA 30 สัปดาห์ · Mansfield RS เทียบ ${info?.benchmark_name ?? scan.market.index.n} · กฎคำนวณแบบตายตัว ไม่ใช้ AI`
+          : "MA 30 สัปดาห์ · Mansfield RS · กฎคำนวณแบบตายตัว ไม่ใช้ AI"
+      }
+      actions={picker}
+    />
+  );
   if (error)
     return (
       <>
-        {picker}
-        <div className="empty">{error}. ตลาดนี้อาจยังไม่ถูกสแกนในรอบล่าสุด</div>
+        {head}
+        <div className="ss-panel empty">{error}. ตลาดนี้อาจยังไม่ถูกสแกนในรอบล่าสุด</div>
       </>
     );
   if (!scan)
     return (
       <>
-        {picker}
-        <div className="empty">กำลังโหลด…</div>
+        {head}
+        <div className="ss-panel empty">กำลังโหลด…</div>
       </>
     );
 
+  // Chip counts follow the stage and RS filters, so each shows what clicking it would list.
+  const base = liquid.filter(
+    (r) => (!stage || r.st === stage) && (!rsPositive || (r.rs !== null && r.rs > 0)),
+  );
+  const sigCount = {
+    all: base.length,
+    breakout: base.filter((r) => r.sig === "breakout").length,
+    breakdown: base.filter((r) => r.sig === "breakdown").length,
+    changed: base.filter((r) => r.chg).length,
+  };
+  const stageName = stage ? `${STAGE[stage].code} ${STAGE[stage].th}` : "ทุกสเตจ";
+  const sigName: Record<SigFilter, string> = {
+    all: "",
+    breakout: " · Breakout สัปดาห์นี้",
+    breakdown: " · Breakdown สัปดาห์นี้",
+    changed: " · เปลี่ยนสเตจสัปดาห์นี้",
+  };
+
   return (
     <>
-      <h1>สแกน {info?.label ?? "หุ้น"}</h1>
-      <p className="sub">
-        แท่งรายสัปดาห์ · MA 30 สัปดาห์ · Mansfield RS เทียบ {info?.benchmark_name ?? scan.market.index.n} ·
-        คลิกหัวคอลัมน์เพื่อเรียง
-      </p>
-      {picker}
-
-      <div className="tiles">
-        <button
-          className={`tile ${stage === 0 && !searching ? "on" : ""}`}
-          onClick={() => {
-            setStage(0);
-            setQuery("");
-          }}
-        >
-          <div className="num">{liquid.length.toLocaleString()}</div>
-          <div className="lbl">ทุก Stage (ผ่านตัวกรอง)</div>
-        </button>
-        {([1, 2, 3, 4] as Stage[]).map((s) => (
-          <button
-            key={s}
-            className={`tile ${stage === s && !searching ? "on" : ""}`}
+      {head}
+      <div className="ss-page__body">
+        <div className="ss-grid ss-grid--5">
+          <StatTile
+            label="ทุกสเตจ (ผ่านตัวกรอง)"
+            value={liquid.length.toLocaleString()}
+            sub={`จาก ${scan.rows.length.toLocaleString()} ตัวที่สแกน`}
+            selected={stage === 0 && !searching}
             onClick={() => {
-              setStage(s);
+              setStage(0);
               setQuery("");
             }}
-            style={{ borderLeft: `4px solid ${STAGE[s].color}` }}
+          />
+          {([1, 2, 3, 4] as Stage[]).map((s) => (
+            <StatTile
+              key={s}
+              stage={s}
+              label={`${STAGE[s].code} · ${STAGE[s].th}`}
+              value={counts[s - 1].toLocaleString()}
+              sub={liquid.length ? `${((counts[s - 1] / liquid.length) * 100).toFixed(0)}% ของทั้งหมด` : undefined}
+              selected={stage === s && !searching}
+              onClick={() => {
+                setStage(s);
+                setQuery("");
+              }}
+            />
+          ))}
+        </div>
+
+        <section className="ss-panel">
+          <div className="filters">
+            <label className="ss-field ss-field--grow">
+              <span className="ss-field__label">ค้นหา (ทุกตลาด)</span>
+              <span className="ss-field__control">
+                <Icon name="search" />
+                <input
+                  className="ss-field__input"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") openTop();
+                    if (e.key === "Escape") setQuery("");
+                  }}
+                  placeholder="เช่น AAPL, BTC, PTT, Toyota"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+              </span>
+            </label>
+            <label className="ss-field">
+              <span className="ss-field__label">ราคาขั้นต่ำ</span>
+              <span className="ss-field__control">
+                <input
+                  className="ss-field__input"
+                  type="number"
+                  min={0}
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                />
+                <span className="ss-field__suffix">{cur}</span>
+              </span>
+            </label>
+            <label className="ss-field">
+              <span className="ss-field__label">มูลค่าซื้อขาย/วัน ขั้นต่ำ</span>
+              <span className="ss-field__control">
+                <input
+                  className="ss-field__input"
+                  type="number"
+                  min={0}
+                  step={0.5}
+                  value={minValue}
+                  onChange={(e) => setMinValue(e.target.value)}
+                />
+                <span className="ss-field__suffix">ล้าน {cur}</span>
+              </span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={rsPositive} onChange={(e) => setRsPositive(e.target.checked)} />
+              RS มากกว่า 0 เท่านั้น
+            </label>
+          </div>
+          <div className="filters__chips" role="group" aria-label="สัญญาณ">
+            <span className="lbl">สัญญาณ</span>
+            <FilterChip selected={sig === "all"} count={sigCount.all} onClick={() => setSig("all")}>
+              ทั้งหมด
+            </FilterChip>
+            <FilterChip
+              selected={sig === "breakout"}
+              count={sigCount.breakout}
+              stage={2}
+              onClick={() => setSig("breakout")}
+            >
+              Breakout สัปดาห์นี้
+            </FilterChip>
+            <FilterChip
+              selected={sig === "breakdown"}
+              count={sigCount.breakdown}
+              stage={4}
+              onClick={() => setSig("breakdown")}
+            >
+              Breakdown สัปดาห์นี้
+            </FilterChip>
+            <FilterChip selected={sig === "changed"} count={sigCount.changed} onClick={() => setSig("changed")}>
+              เปลี่ยนสเตจสัปดาห์นี้
+            </FilterChip>
+          </div>
+        </section>
+
+        {searching ? (
+          <Panel
+            flush
+            title={`ผลค้นหา “${query.trim()}”`}
+            subtitle={`จาก${multi ? "ทุกตลาด" : "หุ้นที่สแกนทั้งหมด"} ${
+              multi && !allRows ? "(กำลังโหลด…)" : `${found.length.toLocaleString()} ตัว`
+            } · ไม่ใช้ตัวกรองด้านบน · กด Enter เพื่อเปิดตัวแรก`}
           >
-            <div className="num">{counts[s - 1].toLocaleString()}</div>
-            <div className="lbl">
-              Stage {s} {STAGE[s].th}
-            </div>
-          </button>
-        ))}
+            <StockTable
+              key="search"
+              rows={found}
+              initialSort={null}
+              market={market}
+              cur={cur}
+              curByMarket={multi ? curByMarket : undefined}
+              emptyText={
+                multi && !allRows
+                  ? "กำลังโหลด…"
+                  : "ไม่พบ อาจเป็นหุ้นที่อยู่นอกรายชื่อที่เว็บสแกน (เช่น หุ้นต่างประเทศที่ไม่อยู่ในดัชนีหลัก หรือกองทุนรวม)"
+              }
+            />
+          </Panel>
+        ) : (
+          <Panel
+            flush
+            title="ผลการสแกน"
+            subtitle={`${rows.length.toLocaleString()} ตัว · ${stageName}${sigName[sig]}${rsPositive ? " · RS > 0" : ""} · คลิกหัวคอลัมน์เพื่อเรียง`}
+            footer={`สแกน ${scan.rows.length.toLocaleString()} ตัว · ดึงข้อมูลไม่ได้ ${scan.missing.toLocaleString()} ตัว · อัปเดต ${scan.generated}`}
+          >
+            <StockTable key={`list-${market}`} rows={rows} market={market} cur={cur} stateKey={`scan-${market}`} />
+          </Panel>
+        )}
       </div>
-
-      <div className="panel filters">
-        <label>
-          ค้นหา (ทุกตลาด)
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") openTop();
-              if (e.key === "Escape") setQuery("");
-            }}
-            placeholder="เช่น AAPL, BTC, PTT, Toyota"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-          />
-        </label>
-        <label>
-          สัญญาณ
-          <select value={sig} onChange={(e) => setSig(e.target.value as SigFilter)}>
-            <option value="all">ทั้งหมด</option>
-            <option value="breakout">Breakout สัปดาห์นี้</option>
-            <option value="breakdown">Breakdown สัปดาห์นี้</option>
-            <option value="changed">เปลี่ยน Stage สัปดาห์นี้</option>
-          </select>
-        </label>
-        <label>
-          ราคาขั้นต่ำ ({cur})
-          <input type="number" min={0} value={minPrice} onChange={(e) => setMinPrice(e.target.value)} />
-        </label>
-        <label>
-          มูลค่าซื้อขาย/วัน ขั้นต่ำ (ล้าน {cur})
-          <input
-            type="number"
-            min={0}
-            step={0.5}
-            value={minValue}
-            onChange={(e) => setMinValue(e.target.value)}
-          />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={rsPositive} onChange={(e) => setRsPositive(e.target.checked)} />
-          RS มากกว่า 0 เท่านั้น
-        </label>
-      </div>
-
-      {searching ? (
-        <>
-          <p className="sub">
-            ผลค้นหา “{query.trim()}” จาก{multi ? "ทุกตลาด" : "หุ้นที่สแกนทั้งหมด"}{" "}
-            {multi && !allRows ? "(กำลังโหลด…)" : `${found.length.toLocaleString()} ตัว`} (ไม่ใช้ตัวกรองด้านบน) · กด
-            Enter เพื่อเปิดตัวแรก
-          </p>
-          <StockTable
-            key="search"
-            rows={found}
-            initialSort={null}
-            market={market}
-            cur={cur}
-            curByMarket={multi ? curByMarket : undefined}
-            emptyText={
-              multi && !allRows
-                ? "กำลังโหลด…"
-                : "ไม่พบ อาจเป็นหุ้นที่อยู่นอกรายชื่อที่เว็บสแกน (เช่น หุ้นต่างประเทศที่ไม่อยู่ในดัชนีหลัก หรือกองทุนรวม)"
-            }
-          />
-        </>
-      ) : (
-        <StockTable key={`list-${market}`} rows={rows} market={market} cur={cur} stateKey={`scan-${market}`} />
-      )}
-      <p className="sub" style={{ marginTop: 12 }}>
-        สแกน {scan.rows.length.toLocaleString()} ตัว · ดึงข้อมูลไม่ได้ {scan.missing.toLocaleString()} ตัว · อัปเดต{" "}
-        {scan.generated}
-      </p>
     </>
   );
 }

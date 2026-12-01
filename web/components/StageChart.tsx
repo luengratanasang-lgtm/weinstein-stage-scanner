@@ -14,6 +14,7 @@ import {
 } from "lightweight-charts";
 import type { Series } from "@/lib/data";
 import { bollinger, ema, macd, rsi, sma, type IndicatorSettings, type Num } from "@/lib/indicators";
+import { cssVar, useTheme } from "@/lib/theme";
 
 /** Extra chart height for each oscillator pane (RSI, MACD). */
 export const OSC_PANE_PX = 130;
@@ -22,25 +23,22 @@ export function oscillatorCount(ind?: IndicatorSettings): number {
   return ind ? Number(ind.rsi.on) + Number(ind.macd.on) : 0;
 }
 
-function cssVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
 export default function StageChart({ data, ind }: { data: Series; ind?: IndicatorSettings }) {
   const ref = useRef<HTMLDivElement>(null);
+  const theme = useTheme();
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const text = cssVar("--muted");
-    const border = cssVar("--border");
-    const up = cssVar("--s2");
-    const down = cssVar("--s4");
+    const text = cssVar("--ink-muted");
+    const border = cssVar("--line");
+    const up = cssVar("--up");
+    const down = cssVar("--down");
     const tints: Record<number, string> = {
-      1: cssVar("--s1-tint"),
-      2: cssVar("--s2-tint"),
-      3: cssVar("--s3-tint"),
-      4: cssVar("--s4-tint"),
+      1: cssVar("--stage-1-soft"),
+      2: cssVar("--stage-2-soft"),
+      3: cssVar("--stage-3-soft"),
+      4: cssVar("--stage-4-soft"),
     };
 
     const chart = createChart(el, {
@@ -48,7 +46,7 @@ export default function StageChart({ data, ind }: { data: Series; ind?: Indicato
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: text,
-        fontFamily: "system-ui, sans-serif",
+        fontFamily: cssVar("--font-mono") || "monospace",
         panes: { separatorColor: border },
       },
       grid: { vertLines: { visible: false }, horzLines: { color: border } },
@@ -88,7 +86,7 @@ export default function StageChart({ data, ind }: { data: Series; ind?: Indicato
     );
 
     const ma = chart.addSeries(LineSeries, {
-      color: cssVar("--accent"),
+      color: cssVar("--chart-ma30"),
       lineWidth: 2,
       priceLineVisible: false,
       lastValueVisible: false,
@@ -120,10 +118,15 @@ export default function StageChart({ data, ind }: { data: Series; ind?: Indicato
     );
 
     // RS line takes the colour of the week's stage.
-    const stageColors: Record<number, string> = { 1: cssVar("--s1"), 2: up, 3: cssVar("--s3"), 4: down };
+    const stageColors: Record<number, string> = {
+      1: cssVar("--stage-1"),
+      2: cssVar("--stage-2"),
+      3: cssVar("--stage-3"),
+      4: cssVar("--stage-4"),
+    };
     const rs = chart.addSeries(
       LineSeries,
-      { color: cssVar("--text"), lineWidth: 2, priceLineVisible: false, title: "RS" },
+      { color: cssVar("--ink"), lineWidth: 2, priceLineVisible: false, title: "RS" },
       2,
     );
     rs.setData(
@@ -175,7 +178,7 @@ export default function StageChart({ data, ind }: { data: Series; ind?: Indicato
           return v === null ? [] : [{ time, value: v, color: v >= 0 ? tints[2] : tints[4] }];
         }),
       );
-      line(m.line, cssVar("--accent"), `MACD ${ind.macd.fast},${ind.macd.slow},${ind.macd.signal}`, nextPane);
+      line(m.line, cssVar("--brand"), `MACD ${ind.macd.fast},${ind.macd.slow},${ind.macd.signal}`, nextPane);
       line(m.signal, cssVar("--ind-ema"), "Signal", nextPane);
       nextPane += 1;
     }
@@ -192,7 +195,7 @@ export default function StageChart({ data, ind }: { data: Series; ind?: Indicato
     chart.timeScale().fitContent();
 
     return () => chart.remove();
-  }, [data, ind]);
+  }, [data, ind, theme]);
 
   const extra = oscillatorCount(ind) * OSC_PANE_PX;
   return (

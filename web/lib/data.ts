@@ -93,11 +93,12 @@ export interface Series {
   sig: Signal[];
 }
 
-export const STAGE: Record<Stage, { th: string; en: string; color: string; tint: string }> = {
-  1: { th: "ฐาน", en: "Basing", color: "var(--s1)", tint: "var(--s1-tint)" },
-  2: { th: "ขาขึ้น", en: "Advancing", color: "var(--s2)", tint: "var(--s2-tint)" },
-  3: { th: "ทำยอด", en: "Top", color: "var(--s3)", tint: "var(--s3-tint)" },
-  4: { th: "ขาลง", en: "Declining", color: "var(--s4)", tint: "var(--s4-tint)" },
+/** Stage labels, one set for the whole site (design system: Stage.STAGES). */
+export const STAGE: Record<Stage, { code: string; th: string; en: string; color: string; tint: string }> = {
+  1: { code: "S1", th: "สะสมฐาน", en: "Basing", color: "var(--stage-1)", tint: "var(--stage-1-soft)" },
+  2: { code: "S2", th: "ขาขึ้น", en: "Advancing", color: "var(--stage-2)", tint: "var(--stage-2-soft)" },
+  3: { code: "S3", th: "แจกจ่าย", en: "Topping", color: "var(--stage-3)", tint: "var(--stage-3-soft)" },
+  4: { code: "S4", th: "ขาลง", en: "Declining", color: "var(--stage-4)", tint: "var(--stage-4-soft)" },
 };
 
 export const NOTE_TH: Record<string, string> = {
@@ -189,10 +190,23 @@ export function isMarketSymbol(s: string) {
   return MARKET.has(s);
 }
 
+/** Real minus sign (U+2212), as the design system asks. */
+export const MINUS = "\u2212";
+
+export function isNum(x: number | null | undefined): x is number {
+  return x !== null && x !== undefined && Number.isFinite(x);
+}
+
 export function fmtNum(x: number | null | undefined, digits = 1, sign = false): string {
-  if (x === null || x === undefined) return "–";
-  const s = x.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  if (!isNum(x)) return "–";
+  const s = Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  if (x < 0 && Number(s.replace(/,/g, "")) !== 0) return `${MINUS}${s}`;
   return sign && x > 0 ? `+${s}` : s;
+}
+
+/** Always with a sign: +1.25 / −0.40. */
+export function fmtSigned(x: number | null | undefined, digits = 1): string {
+  return fmtNum(x, digits, true);
 }
 
 export function fmtPrice(x: number | null | undefined): string {
@@ -211,5 +225,6 @@ export function fmtMoney(x: number | null | undefined, cur = "$"): string {
 
 export function fmtDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
-  return d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  // Short Thai date with a two-digit Buddhist year: "27 พ.ย. 69".
+  return d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
 }

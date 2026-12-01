@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMarkets, useScan } from "@/components/useScan";
+import { Icon, PageHead, Panel, StatTile } from "@/components/ui";
 import { fmtNum, fmtPrice, loadSeries, type Series } from "@/lib/data";
 
 // Fixed-fractional sizing, same formula as the position-sizer skill:
@@ -122,102 +123,103 @@ function Calculator() {
     }
   }
 
+  const field = (label: string, value: string, set: (v: string) => void, suffix?: string, placeholder?: string) => (
+    <label className="ss-field">
+      <span className="ss-field__label">{label}</span>
+      <span className="ss-field__control">
+        <input
+          className="ss-field__input"
+          inputMode="decimal"
+          value={value}
+          onChange={(ev) => set(ev.target.value)}
+          placeholder={placeholder}
+        />
+        {suffix ? <span className="ss-field__suffix">{suffix}</span> : null}
+      </span>
+    </label>
+  );
+
   return (
     <>
-      <h1>
-        คำนวณขนาดไม้{" "}
-        {symbol ? (
-          <Link href={`/stock/?t=${encodeURIComponent(symbol)}${market !== "us" ? `&m=${market}` : ""}`}>{symbol}</Link>
-        ) : null}
-      </h1>
-      <p className="sub">
-        บอกว่าควรซื้อกี่หุ้น ถ้าราคาลงไปถึงจุดตัดขาดทุนแล้วจะเสียเงินไม่เกินที่ตั้งไว้ สูตร: จำนวนหุ้น = เงินทุน × %
-        ความเสี่ยง ÷ (ราคาซื้อ − จุดตัดขาดทุน)
-      </p>
+      <PageHead
+        eyebrow="Fixed-fractional position sizing"
+        title="คำนวณขนาดไม้"
+        meta={
+          symbol ? (
+            <Link
+              href={`/stock/?t=${encodeURIComponent(symbol)}${market !== "us" ? `&m=${market}` : ""}`}
+              className="ss-btn ss-btn--secondary ss-btn--sm"
+            >
+              {symbol}
+              <Icon name="chevron-right" size={14} />
+            </Link>
+          ) : null
+        }
+        subtitle="บอกว่าควรซื้อกี่หุ้น ถ้าราคาลงไปถึงจุดตัดขาดทุนแล้วจะเสียเงินไม่เกินที่ตั้งไว้ · สูตร: จำนวนหุ้น = เงินทุน × % ความเสี่ยง ÷ (ราคาซื้อ − จุดตัดขาดทุน)"
+      />
 
-      <div className="calc">
-        <form className="panel" onSubmit={(ev) => ev.preventDefault()}>
-          <label>
-            เงินทุนทั้งพอร์ต ({cur})
-            <input
-              inputMode="decimal"
-              value={account}
-              onChange={(ev) => setAccount(ev.target.value)}
-              placeholder="เช่น 20000"
-            />
-          </label>
-          <label>
-            ยอมเสียต่อไม้ (% ของพอร์ต)
-            <input inputMode="decimal" value={risk} onChange={(ev) => setRisk(ev.target.value)} />
-          </label>
-          <label>
-            ราคาซื้อ ({cur})
-            <input inputMode="decimal" value={entry} onChange={(ev) => setEntry(ev.target.value)} />
-          </label>
-          <label>
-            จุดตัดขาดทุน ({cur})
-            <input inputMode="decimal" value={stop} onChange={(ev) => setStop(ev.target.value)} />
-          </label>
-          {ma || baseLow ? (
-            <div className="row">
-              <span className="note">ใช้ค่าจากกราฟ:</span>
-              {ma ? (
-                <button type="button" onClick={() => setStop(String(ma))}>
-                  เส้น MA30 {cur}
-                  {fmtPrice(ma)}
-                </button>
-              ) : null}
-              {baseLow ? (
-                <button type="button" onClick={() => setStop(String(baseLow))}>
-                  จุดต่ำสุด {baseWeeks} สัปดาห์ {cur}
-                  {fmtPrice(baseLow)}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          <label>
-            ไม้เดียวใช้เงินไม่เกิน (% ของพอร์ต, เว้นว่างได้)
-            <input
-              inputMode="decimal"
-              value={cap}
-              onChange={(ev) => setCap(ev.target.value)}
-              placeholder="ไม่จำกัด"
-            />
-          </label>
-          <p className="note">เงินทุน, % ความเสี่ยง และเพดานเงินต่อไม้ จะถูกจำไว้ในเบราว์เซอร์นี้เท่านั้น</p>
-        </form>
+      <div className="ss-grid ss-grid--2 calc">
+        <Panel title="ข้อมูลไม้นี้" subtitle="เงินทุน, % ความเสี่ยง และเพดานเงินต่อไม้ ถูกจำไว้ในเบราว์เซอร์นี้เท่านั้น">
+          <form onSubmit={(ev) => ev.preventDefault()}>
+            {field("เงินทุนทั้งพอร์ต", account, setAccount, cur, "เช่น 20000")}
+            {field("ยอมเสียต่อไม้", risk, setRisk, "% ของพอร์ต")}
+            {field("ราคาซื้อ", entry, setEntry, cur)}
+            {field("จุดตัดขาดทุน", stop, setStop, cur)}
+            {ma || baseLow ? (
+              <div className="quick">
+                <span className="note">ใช้ค่าจากกราฟ:</span>
+                {ma ? (
+                  <button type="button" className="ss-btn ss-btn--secondary ss-btn--sm" onClick={() => setStop(String(ma))}>
+                    เส้น MA30 <span className="mono">{cur}{fmtPrice(ma)}</span>
+                  </button>
+                ) : null}
+                {baseLow ? (
+                  <button
+                    type="button"
+                    className="ss-btn ss-btn--secondary ss-btn--sm"
+                    onClick={() => setStop(String(baseLow))}
+                  >
+                    จุดต่ำสุด {baseWeeks} สัปดาห์ <span className="mono">{cur}{fmtPrice(baseLow)}</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {field("ไม้เดียวใช้เงินไม่เกิน (เว้นว่างได้)", cap, setCap, "% ของพอร์ต", "ไม่จำกัด")}
+          </form>
+        </Panel>
 
-        <div className="panel out">
+        <Panel
+          title="ผลลัพธ์"
+          footer="Weinstein แนะนำให้วางจุดตัดขาดทุนไว้ใต้จุดต่ำสุดของฐาน หรือใต้เส้น MA30 ปุ่มด้านซ้ายใส่ค่าเหล่านี้ให้ แต่ควรเผื่อต่ำลงไปอีกเล็กน้อยเอง"
+        >
           {problem ? (
             <p className="warn">{problem}</p>
           ) : result ? (
             <>
               <div className="note">ซื้อได้</div>
-              <div className="big">{result.shares.toLocaleString()} หุ้น</div>
-              <div className="facts">
-                {[
-                  ["ใช้เงิน", `${cur}${fmtNum(result.cost, 0)}`],
-                  ["คิดเป็น", `${fmtNum(result.pctAccount, 1)}% ของพอร์ต`],
-                  ["ถ้าโดนตัดขาดทุน เสีย", `${cur}${fmtNum(result.loss, 0)}`],
-                  ["ระยะถึงจุดตัดขาดทุน", `${cur}${fmtPrice(result.perShare)} (${fmtNum(result.stopPct, 1)}%)`],
-                ].map(([k, v]) => (
-                  <div key={k} className="panel fact">
-                    <div className="k">{k}</div>
-                    <div className="v">{v}</div>
-                  </div>
-                ))}
+              <div className="big">
+                {result.shares.toLocaleString()}
+                <small>หุ้น</small>
               </div>
-              {result.capped ? <p className="warn">จำนวนหุ้นถูกลดลงตามเพดานเงินต่อไม้</p> : null}
-              {result.shares === 0 ? <p className="warn">เงินที่ยอมเสียได้ น้อยกว่าระยะตัดขาดทุนของ 1 หุ้น</p> : null}
+              <div className="facts">
+                <StatTile label="ใช้เงิน" value={`${cur}${fmtNum(result.cost, 0)}`} />
+                <StatTile label="คิดเป็น" value={`${fmtNum(result.pctAccount, 1)}%`} sub="ของพอร์ต" />
+                <StatTile label="ถ้าโดนตัดขาดทุน เสีย" value={`${cur}${fmtNum(result.loss, 0)}`} />
+                <StatTile
+                  label="ระยะถึงจุดตัดขาดทุน"
+                  value={`${cur}${fmtPrice(result.perShare)}`}
+                  sub={`${fmtNum(result.stopPct, 1)}% ต่อหุ้น`}
+                />
+              </div>
+              <div className="ss-stack">
+                {result.capped ? <p className="warn">จำนวนหุ้นถูกลดลงตามเพดานเงินต่อไม้</p> : null}
+                {result.shares === 0 ? <p className="warn">เงินที่ยอมเสียได้ น้อยกว่าระยะตัดขาดทุนของ 1 หุ้น</p> : null}
+              </div>
             </>
           ) : (
             <p className="note">ใส่เงินทุน ราคาซื้อ และจุดตัดขาดทุน แล้วผลจะขึ้นตรงนี้</p>
           )}
-          <p className="note">
-            Weinstein แนะนำให้วางจุดตัดขาดทุนไว้ใต้จุดต่ำสุดของฐาน หรือใต้เส้น MA30 ปุ่มด้านซ้ายใส่ค่าเหล่านี้ให้
-            แต่ควรเผื่อต่ำลงไปอีกเล็กน้อยเอง
-          </p>
-        </div>
+        </Panel>
       </div>
     </>
   );

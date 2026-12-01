@@ -5,82 +5,69 @@ import BreadthChart from "@/components/BreadthChart";
 import ScoreChart from "@/components/ScoreChart";
 import StageBadge from "@/components/StageBadge";
 import { useScan } from "@/components/useScan";
-import { fmtNum, fmtPrice, STAGE, type Health, type Rotation, type Stage } from "@/lib/data";
+import { Change, PageHead, Panel, StatTile } from "@/components/ui";
+import type { ReactNode } from "react";
+import { fmtDate, fmtNum, fmtPrice, STAGE, type Health, type Rotation, type Stage } from "@/lib/data";
 
-const ZONE: Record<Health["zone"], { th: string; color: string; tint: string; hint: string }> = {
-  healthy: {
-    th: "แข็งแรง",
-    color: "var(--s2)",
-    tint: "var(--s2-tint)",
-    hint: "หุ้นส่วนใหญ่อยู่ในขาขึ้น เหมาะกับการหาหุ้น Stage 2 ที่เพิ่ง breakout",
-  },
-  neutral: {
-    th: "กลาง ๆ",
-    color: "var(--s3)",
-    tint: "var(--s3-tint)",
-    hint: "ตลาดผสม เลือกเฉพาะหุ้นที่ RS แข็งจริง และคุมขนาดไม้ให้เล็กลง",
-  },
-  weak: {
-    th: "อ่อนแอ",
-    color: "var(--s4)",
-    tint: "var(--s4-tint)",
-    hint: "หุ้นส่วนใหญ่อยู่ต่ำกว่า MA30 Weinstein แนะนำให้ระวังการซื้อใหม่",
-  },
+const ZONE: Record<Health["zone"], { th: string; hint: string }> = {
+  healthy: { th: "แข็งแรง", hint: "หุ้นส่วนใหญ่อยู่ในขาขึ้น เหมาะกับการหาหุ้น S2 ที่เพิ่ง breakout" },
+  neutral: { th: "กลาง ๆ", hint: "ตลาดผสม เลือกเฉพาะหุ้นที่ RS แข็งจริง และคุมขนาดไม้ให้เล็กลง" },
+  weak: { th: "อ่อนแอ", hint: "หุ้นส่วนใหญ่อยู่ต่ำกว่า MA30 Weinstein แนะนำให้ระวังการซื้อใหม่" },
 };
 
 const PARTS: { key: keyof Health["parts"]; th: string; help: string }[] = [
   { key: "above", th: "หุ้นเหนือ MA30", help: "% ของหุ้นที่ราคาปิดอยู่เหนือเส้น 30 สัปดาห์" },
-  { key: "net", th: "Stage 2 สุทธิ", help: "(Stage 2 − Stage 4) เทียบจำนวนหุ้น แปลงเป็น 0–100" },
+  { key: "net", th: "S2 สุทธิ", help: "(S2 − S4) เทียบจำนวนหุ้น แปลงเป็น 0–100" },
   { key: "rs", th: "RS เป็นบวก", help: "% ของหุ้นที่ Mansfield RS มากกว่า 0" },
   { key: "momentum", th: "แรงส่ง 4 สัปดาห์", help: "50 + 2.5 × (หุ้นเหนือ MA30 วันนี้ − 4 สัปดาห์ก่อน)" },
 ];
 
-function HealthPanel({ health }: { health: Health }) {
+function HealthPanel({ health, children }: { health: Health; children?: ReactNode }) {
   const z = ZONE[health.zone];
   return (
-    <div className="panel health">
-      <div className="score" style={{ background: z.tint, color: z.color }}>
-        <div className="num">{health.score}</div>
-        <div className="lbl">{z.th}</div>
-      </div>
-      <div className="body">
-        <div>
-          คะแนนสุขภาพตลาด (0–100)
-          {health.change !== null ? (
-            <span className={health.change >= 0 ? "pos" : "neg"}>
-              {" "}
-              {fmtNum(health.change, 0, true)} จาก 4 สัปดาห์ก่อน
-            </span>
-          ) : null}
+    <Panel
+      title="สุขภาพตลาด"
+      subtitle={`คะแนน 0–100 = ค่าเฉลี่ยของ 4 ส่วน (ชี้ที่แต่ละส่วนเพื่อดูสูตร) · ตั้งแต่ ${health.healthy} ขึ้นไป = แข็งแรง · ต่ำกว่า ${health.weak} = อ่อนแอ`}
+    >
+      <div className="health">
+        <div className={`health__score zone-${health.zone}`}>
+          <div className="num">{health.score}</div>
+          <div className="lbl">{z.th}</div>
         </div>
-        <p className="note">{z.hint}</p>
-        <div className="parts">
-          {PARTS.map((p) => (
-            <div key={p.key} title={p.help}>
-              <div className="k">{p.th}</div>
-              <div className="v">{fmtNum(health.parts[p.key], 0)}</div>
-              <div className="bar">
-                <i style={{ width: `${health.parts[p.key] ?? 0}%` }} />
+        <div className="health__body">
+          <div>
+            {health.change !== null ? (
+              <>
+                <Change value={health.change} digits={0} percent={false} /> <span className="note">จาก 4 สัปดาห์ก่อน</span>
+              </>
+            ) : null}
+          </div>
+          <p>{z.hint}</p>
+          <div className="parts">
+            {PARTS.map((p) => (
+              <div key={p.key} title={p.help}>
+                <div className="k">{p.th}</div>
+                <div className="v">{fmtNum(health.parts[p.key], 0)}</div>
+                <div className="bar">
+                  <i style={{ width: `${health.parts[p.key] ?? 0}%` }} />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-        <p className="note">
-          คะแนน = ค่าเฉลี่ยของ 4 ส่วนนี้ (ชี้ที่แต่ละส่วนเพื่อดูสูตร) · ตั้งแต่ {health.healthy} ขึ้นไป = แข็งแรง · ต่ำกว่า{" "}
-          {health.weak} = อ่อนแอ
-        </p>
       </div>
-    </div>
+      {children}
+    </Panel>
   );
 }
 
-function RotationPanel({ rotation }: { rotation: Rotation }) {
+function RotationNote({ rotation }: { rotation: Rotation }) {
   const riskOn = rotation.lead === "cyclical";
   return (
-    <div className="panel" style={{ padding: "10px 12px", marginTop: 8 }}>
-      <strong className={riskOn ? "pos" : "neg"}>
+    <div className="ss-toolbar">
+      <span className={`ss-sig ${riskOn ? "ss-sig--breakout" : "ss-sig--breakdown"}`}>
         {riskOn ? "กลุ่มวัฏจักรนำ (risk-on)" : "กลุ่มตั้งรับนำ (risk-off)"}
-      </strong>{" "}
+      </span>
       <span className="note">
         RS เฉลี่ยกลุ่มวัฏจักร ({rotation.groups.cyclical.join(", ")}) {fmtNum(rotation.cyclical, 1, true)} เทียบกลุ่มตั้งรับ (
         {rotation.groups.defensive.join(", ")}) {fmtNum(rotation.defensive, 1, true)}
@@ -91,8 +78,29 @@ function RotationPanel({ rotation }: { rotation: Rotation }) {
 
 export default function MarketPage() {
   const { scan, error } = useScan();
-  if (error) return <div className="empty">{error}</div>;
-  if (!scan) return <div className="empty">กำลังโหลด…</div>;
+  const head = (
+    <PageHead
+      eyebrow="หุ้นสหรัฐ · กราฟรายสัปดาห์"
+      title="ภาพรวมตลาด"
+      subtitle={`ดูป่าก่อนดูต้นไม้: สเตจของ S&P 500 ของแต่ละกลุ่มอุตสาหกรรม และสัดส่วนหุ้นในแต่ละสเตจ${
+        scan ? ` · ปิดตลาด ${fmtDate(scan.as_of)}` : ""
+      }`}
+    />
+  );
+  if (error)
+    return (
+      <>
+        {head}
+        <div className="ss-panel empty">{error}</div>
+      </>
+    );
+  if (!scan)
+    return (
+      <>
+        {head}
+        <div className="ss-panel empty">กำลังโหลด…</div>
+      </>
+    );
 
   const { index, sectors, counts } = scan.market;
   const total = counts.reduce((a, b) => a + b, 0) || 1;
@@ -100,78 +108,91 @@ export default function MarketPage() {
 
   return (
     <>
-      <h1>ภาพรวมตลาด</h1>
-      <p className="sub">ดูป่าก่อนดูต้นไม้: Stage ของ S&amp;P 500, ของแต่ละกลุ่มอุตสาหกรรม และสัดส่วนหุ้นในแต่ละ Stage</p>
-
-      <div className="tiles">
-        <Link href={`/stock/?t=${encodeURIComponent(index.t)}`} className="tile">
-          <div className="lbl">S&amp;P 500</div>
-          <div className="num">
-            <StageBadge stage={index.st} />
-          </div>
-          <div className="lbl">
-            {fmtPrice(index.c)} · ห่าง MA30 {fmtNum(index.d, 1, true)}% · {index.wk ?? "–"} สัปดาห์
-          </div>
-        </Link>
-        {([1, 2, 3, 4] as Stage[]).map((s) => (
-          <div key={s} className="tile" style={{ borderLeft: `4px solid ${STAGE[s].color}` }}>
-            <div className="num">{((counts[s - 1] / total) * 100).toFixed(0)}%</div>
-            <div className="lbl">
-              Stage {s} {STAGE[s].th} ({counts[s - 1].toLocaleString()} ตัว)
+      {head}
+      <div className="ss-page__body">
+        <div className="ss-grid ss-grid--5">
+          <Link href={`/stock/?t=${encodeURIComponent(index.t)}`} className="ss-stat ss-stat--button">
+            <div className="ss-stat__label">S&amp;P 500</div>
+            <div className="ss-stat__value ss-stat__value--text">
+              <StageBadge stage={index.st} size="lg" />
             </div>
+            <div className="ss-stat__sub">
+              <span className="mono">{fmtPrice(index.c)}</span>
+              <span>ห่าง MA30 {fmtNum(index.d, 1, true)}%</span>
+              <span>{index.wk ?? "–"} สัปดาห์</span>
+            </div>
+          </Link>
+          {([1, 2, 3, 4] as Stage[]).map((s) => (
+            <StatTile
+              key={s}
+              stage={s}
+              label={`${STAGE[s].code} · ${STAGE[s].th}`}
+              value={`${((counts[s - 1] / total) * 100).toFixed(0)}%`}
+              sub={`${counts[s - 1].toLocaleString()} ตัว`}
+            />
+          ))}
+        </div>
+
+        {scan.market.health ? (
+          <HealthPanel health={scan.market.health}>
+            <div style={{ marginTop: "var(--space-4)" }}>
+              <ScoreChart history={scan.market.history} health={scan.market.health} />
+            </div>
+          </HealthPanel>
+        ) : null}
+
+        <Panel chart title="สัดส่วนหุ้นในแต่ละสเตจ" subtitle="ย้อนหลัง 52 สัปดาห์ · % ของหุ้นที่มีสเตจ">
+          <BreadthChart history={scan.market.history} />
+        </Panel>
+
+        <Panel flush title="กลุ่มอุตสาหกรรม (SPDR sector ETF)" subtitle="เรียงตาม Mansfield RS เทียบ S&P 500">
+          {scan.market.rotation ? (
+            <div style={{ padding: "0 var(--space-4) var(--space-3)" }}>
+              <RotationNote rotation={scan.market.rotation} />
+            </div>
+          ) : null}
+          <div className="ss-table-wrap">
+            <table className="ss-table">
+              <thead>
+                <tr>
+                  <th>กลุ่ม</th>
+                  <th>สเตจ</th>
+                  <th className="is-right">สัปดาห์</th>
+                  <th className="is-right">ห่าง MA30</th>
+                  <th className="is-right">ความชัน MA</th>
+                  <th className="is-right">RS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((r) => (
+                  <tr key={r.t}>
+                    <td>
+                      <span className="ss-sym__text">
+                        <Link href={`/stock/?t=${r.t}`} className="ss-sym__code">
+                          {r.t}
+                        </Link>
+                        <span className="ss-sym__name">{r.n}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <StageBadge stage={r.st} strong={r.rs === null ? undefined : r.rs > 0} />
+                    </td>
+                    <td className="is-right is-num">{r.wk ?? "–"}</td>
+                    <td className="is-right">
+                      <Change value={r.d} digits={1} />
+                    </td>
+                    <td className="is-right">
+                      <Change value={r.sl} digits={2} />
+                    </td>
+                    <td className="is-right">
+                      <Change value={r.rs} digits={1} percent={false} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
-      </div>
-
-      {scan.market.health ? (
-        <>
-          <h2>สุขภาพตลาด</h2>
-          <HealthPanel health={scan.market.health} />
-          <div className="panel" style={{ padding: 8, marginTop: 8 }}>
-            <ScoreChart history={scan.market.history} health={scan.market.health} />
-          </div>
-        </>
-      ) : null}
-
-      <h2>สัดส่วนหุ้นในแต่ละ Stage ย้อนหลัง 52 สัปดาห์</h2>
-      <div className="panel" style={{ padding: 8 }}>
-        <BreadthChart history={scan.market.history} />
-      </div>
-
-      <h2>กลุ่มอุตสาหกรรม (SPDR sector ETF) เรียงตาม RS</h2>
-      {scan.market.rotation ? <RotationPanel rotation={scan.market.rotation} /> : null}
-      <div className="panel table-wrap" style={{ marginTop: 8 }}>
-        <table>
-          <thead>
-            <tr>
-              <th className="l">กลุ่ม</th>
-              <th className="l">Stage</th>
-              <th>สัปดาห์</th>
-              <th>ห่าง MA30 (%)</th>
-              <th>ความชัน MA (%)</th>
-              <th>RS</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((r) => (
-              <tr key={r.t}>
-                <td className="l">
-                  <Link href={`/stock/?t=${r.t}`}>
-                    <strong>{r.t}</strong>
-                  </Link>{" "}
-                  <span className="note">{r.n}</span>
-                </td>
-                <td className="l">
-                  <StageBadge stage={r.st} strong={r.rs === null ? undefined : r.rs > 0} />
-                </td>
-                <td>{r.wk ?? "–"}</td>
-                <td>{fmtNum(r.d, 1, true)}</td>
-                <td>{fmtNum(r.sl, 2, true)}</td>
-                <td className={r.rs !== null && r.rs > 0 ? "pos" : "neg"}>{fmtNum(r.rs, 1, true)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        </Panel>
       </div>
     </>
   );
