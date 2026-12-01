@@ -23,6 +23,15 @@ export function oscillatorCount(ind?: IndicatorSettings): number {
   return ind ? Number(ind.rsi.on) + Number(ind.macd.on) : 0;
 }
 
+/** "#rrggbb" (or "#rgb") as rgba() with the given opacity. */
+export function withAlpha(hex: string, alpha: number): string {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n) || full.length !== 6) return hex;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
 export default function StageChart({ data, ind }: { data: Series; ind?: IndicatorSettings }) {
   const ref = useRef<HTMLDivElement>(null);
   const theme = useTheme();
@@ -34,11 +43,14 @@ export default function StageChart({ data, ind }: { data: Series; ind?: Indicato
     const border = cssVar("--line");
     const up = cssVar("--up");
     const down = cssVar("--down");
+    // See-through stage colours for the background bands: the chart can draw
+    // the band series above the candles after a drag, and an opaque band would
+    // then hide them.
     const tints: Record<number, string> = {
-      1: cssVar("--stage-1-soft"),
-      2: cssVar("--stage-2-soft"),
-      3: cssVar("--stage-3-soft"),
-      4: cssVar("--stage-4-soft"),
+      1: withAlpha(cssVar("--stage-1"), 0.14),
+      2: withAlpha(cssVar("--stage-2"), 0.14),
+      3: withAlpha(cssVar("--stage-3"), 0.16),
+      4: withAlpha(cssVar("--stage-4"), 0.14),
     };
 
     const chart = createChart(el, {
@@ -193,6 +205,8 @@ export default function StageChart({ data, ind }: { data: Series; ind?: Indicato
     panes[2]?.setStretchFactor(base * 0.22);
     for (let p = 3; p < nextPane; p++) panes[p]?.setStretchFactor(OSC_PANE_PX);
     chart.timeScale().fitContent();
+    // Keep the bands at the back once every other series has been added.
+    band.setSeriesOrder(0);
 
     return () => chart.remove();
   }, [data, ind, theme]);
