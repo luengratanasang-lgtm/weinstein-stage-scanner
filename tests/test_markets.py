@@ -67,6 +67,8 @@ def test_pick_coins_skips_stablecoins_and_wrapped_tokens():
         {"id": "hyperliquid", "symbol": "hype", "name": "Hyperliquid", "current_price": 30},
         {"id": "dai", "symbol": "dai", "name": "Dai", "current_price": 1.0},
         {"id": "neuron", "symbol": "nrn", "name": "Neuron", "current_price": 0.1},
+        {"id": "ousg", "symbol": "ousg", "name": "OUSG (Ondo Short-Term US Government Treasuries)", "current_price": 112},
+        {"id": "janus-henderson-anemoy-aaa-clo-fund", "symbol": "jaaa", "name": "Janus Henderson Anemoy AAA CLO Fund", "current_price": 1.02},
     ]
     df = markets.pick_coins(coins)
     assert df["symbol"].tolist() == ["BTC-USD", "ETH-USD", "HYPE-USD", "NRN-USD"]
