@@ -61,15 +61,12 @@ export function tvSymbol(ticker: string, exchange?: string): string {
   return prefix ? `${prefix}:${t}` : t;
 }
 
-function isDark(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-}
-
 export default function TradingViewWidget({
   widget,
   symbol,
   height,
   phoneHeight,
+  theme = "dark",
   options = {},
 }: {
   widget: TvWidget;
@@ -77,6 +74,8 @@ export default function TradingViewWidget({
   /** Pixel height. Phones get the smaller value when one is given. */
   height: number;
   phoneHeight?: number;
+  /** The site's theme; the widget reloads in the new colours when it changes. */
+  theme?: "dark" | "light";
   options?: Record<string, unknown>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -104,8 +103,8 @@ export default function TradingViewWidget({
     const config = {
       symbol,
       locale: "th_TH",
-      colorTheme: isDark() ? "dark" : "light",
-      theme: isDark() ? "dark" : "light",
+      colorTheme: theme,
+      theme,
       isTransparent: true,
       // The embed script copies these onto the container. A "100%" height there
       // collapses the box to the iframe default (~150px), so use whole pixels.
@@ -124,7 +123,7 @@ export default function TradingViewWidget({
     return () => {
       host.innerHTML = "";
     };
-  }, [widget, symbol, optionsKey, px]);
+  }, [widget, symbol, optionsKey, px, theme]);
 
   return <div ref={ref} className="tradingview-widget-container" style={{ height: px ?? height, width: "100%" }} />;
 }

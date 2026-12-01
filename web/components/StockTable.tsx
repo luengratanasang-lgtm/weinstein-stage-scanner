@@ -4,20 +4,21 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import StageBadge from "./StageBadge";
 import { StarButton } from "./WatchStar";
-import { fmtMoney, fmtNum, fmtPrice, NOTE_TH, SIGNAL_TH, stockHref, type Row } from "@/lib/data";
+import { fmtMoney, fmtNum, fmtPrice, isNum, NOTE_TH, SIGNAL_TH, STAGE, stockHref, type Row } from "@/lib/data";
+import { Change, Icon } from "./ui";
 import { useWatchlist, watchKey } from "@/lib/watchlist";
 
 type Key = "t" | "st" | "wk" | "c" | "d" | "sl" | "rs" | "vr" | "dv";
 
 const COLS: { key: Key; label: string; title?: string; left?: boolean }[] = [
   { key: "t", label: "หุ้น", left: true },
-  { key: "st", label: "Stage", left: true },
+  { key: "st", label: "สเตจ", left: true },
   { key: "wk", label: "สัปดาห์", title: "จำนวนสัปดาห์ที่อยู่ใน Stage นี้" },
   { key: "c", label: "ราคา" },
   { key: "d", label: "ห่าง MA30 (%)", title: "ราคาปิดเทียบ MA 30 สัปดาห์" },
   { key: "sl", label: "ความชัน MA (%)", title: "MA30 เปลี่ยนไปกี่ % ใน 4 สัปดาห์" },
   { key: "rs", label: "RS", title: "Mansfield RS เทียบดัชนีของตลาดนั้น (มากกว่า 0 = แข็งกว่าตลาด)" },
-  { key: "vr", label: "วอลุ่ม ×", title: "วอลุ่มสัปดาห์นี้เทียบค่าเฉลี่ย 4 สัปดาห์ก่อน" },
+  { key: "vr", label: "Vol / เฉลี่ย", title: "วอลุ่มสัปดาห์นี้เทียบค่าเฉลี่ย 4 สัปดาห์ก่อน" },
   { key: "dv", label: "มูลค่า/วัน", title: "มูลค่าซื้อขายเฉลี่ยต่อวัน 4 สัปดาห์ล่าสุด" },
 ];
 
@@ -138,77 +139,109 @@ export default function StockTable({
 
   if (!rows.length) return <div className="empty">{emptyText}</div>;
 
+  const signCell = (x: number | null, digits: number, pct = true) => (
+    <td className="is-right">
+      <Change value={x} digits={digits} percent={pct} />
+    </td>
+  );
+
   return (
-    <div className="panel">
-      <div className="table-wrap">
-        <table>
+    <>
+      <div className="ss-table-wrap">
+        <table className="ss-table">
           <thead>
             <tr>
-              {COLS.map((c) => (
-                <th key={c.key} className={c.left ? "l" : ""} title={c.title} onClick={() => clickSort(c.key)}>
-                  {c.label}
-                  {c.key === "c" && !curByMarket ? ` (${cur})` : ""}
-                  {sort?.key === c.key ? (sort.desc ? " ▾" : " ▴") : ""}
-                </th>
-              ))}
-              <th className="l">สัญญาณ / หมายเหตุ</th>
+              {COLS.map((c) => {
+                const on = sort?.key === c.key;
+                return (
+                  <th
+                    key={c.key}
+                    className={c.left ? undefined : "is-right"}
+                    title={c.title}
+                    aria-sort={on ? (sort.desc ? "descending" : "ascending") : undefined}
+                  >
+                    <button type="button" onClick={() => clickSort(c.key)}>
+                      {c.label}
+                      {c.key === "c" && !curByMarket ? ` (${cur})` : ""}
+                      <span className={`ss-sort${on ? " is-active" : ""}`}>
+                        <Icon name={on && !sort.desc ? "sort-asc" : "sort-desc"} size={14} />
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
+              <th>สัญญาณ / หมายเหตุ</th>
             </tr>
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={`${r.m ?? market}:${r.t}`} className={highlight?.(r) ? "hl" : undefined}>
-                <td className="l">
-                  <StarButton
-                    t={r.t}
-                    on={watched.has(watchKey(r.t, r.m ?? market))}
-                    onToggle={() => watch.toggle(r.t, r.m ?? market, r.st)}
-                  />
-                  <Link href={stockHref(r.t, r.m ?? market)}>
-                    <strong>{r.t}</strong>
-                  </Link>
-                  {r.m && curByMarket ? <span className="mkt">{r.m.toUpperCase()}</span> : null}
-                  <span className="tname" title={r.n}>
-                    {r.n}
-                  </span>
+              <tr key={`${r.m ?? market}:${r.t}`} className={highlight?.(r) ? "is-hl" : undefined}>
+                <td>
+                  <div className="ss-sym">
+                    <StarButton
+                      t={r.t}
+                      on={watched.has(watchKey(r.t, r.m ?? market))}
+                      onToggle={() => watch.toggle(r.t, r.m ?? market, r.st)}
+                    />
+                    <span className="ss-sym__text">
+                      <span>
+                        <Link href={stockHref(r.t, r.m ?? market)} className="ss-sym__code">
+                          {r.t}
+                        </Link>
+                        {r.m && curByMarket ? <span className="ss-tag">{r.m.toUpperCase()}</span> : null}
+                      </span>
+                      <span className="ss-sym__name" title={r.n}>
+                        {r.n}
+                      </span>
+                    </span>
+                  </div>
                 </td>
-                <td className="l">
+                <td>
                   <StageBadge stage={r.st} strong={r.rs === null ? undefined : r.rs > 0} />
                 </td>
-                <td>{r.wk ?? "–"}</td>
-                <td>{fmtPrice(r.c)}</td>
-                <td className={r.d !== null && r.d > 0 ? "pos" : r.d !== null && r.d < 0 ? "neg" : ""}>
-                  {fmtNum(r.d, 1, true)}
-                </td>
-                <td className={r.sl !== null && r.sl > 0 ? "pos" : r.sl !== null && r.sl < 0 ? "neg" : ""}>
-                  {fmtNum(r.sl, 2, true)}
-                </td>
-                <td className={r.rs !== null && r.rs > 0 ? "pos" : r.rs !== null && r.rs < 0 ? "neg" : ""}>
-                  {fmtNum(r.rs, 1, true)}
-                </td>
-                <td>{fmtNum(r.vr, 1)}</td>
-                <td>{fmtMoney(r.dv, curOf(r))}</td>
-                <td className="l">
-                  {r.sig ? <span className={`sig ${r.sig}`}>{SIGNAL_TH[r.sig]}</span> : null}{" "}
-                  {r.chg && r.prev ? <span className="note">จาก Stage {r.prev}</span> : null}{" "}
-                  {r.note ? <span className="note">{NOTE_TH[r.note] ?? r.note}</span> : null}
-                  {extra ? <> {extra(r)}</> : null}
+                <td className="is-right is-num">{r.wk ?? "–"}</td>
+                <td className="is-right is-num">{fmtPrice(r.c)}</td>
+                {signCell(r.d, 1)}
+                {signCell(r.sl, 2)}
+                {signCell(r.rs, 1, false)}
+                <td className="is-right is-num">{isNum(r.vr) ? `${fmtNum(r.vr, 1)}×` : "–"}</td>
+                <td className="is-right is-num">{fmtMoney(r.dv, curOf(r))}</td>
+                <td>
+                  <span className="notes">
+                    {r.sig ? <span className={`ss-sig ss-sig--${r.sig}`}>{SIGNAL_TH[r.sig]}</span> : null}
+                    {r.chg && r.prev ? <span className="note">จาก {STAGE[r.prev].code}</span> : null}
+                    {r.note ? <span className="note">{NOTE_TH[r.note] ?? r.note}</span> : null}
+                    {extra ? extra(r) : null}
+                  </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="pager">
-        <span>
+      <div className="ss-pager">
+        <span className="ss-pager__info">
           {sorted.length.toLocaleString()} ตัว · หน้า {current + 1}/{pages}
         </span>
-        <button disabled={current === 0} onClick={() => setPage(current - 1)}>
+        <button
+          type="button"
+          className="ss-btn ss-btn--secondary ss-btn--sm"
+          disabled={current === 0}
+          onClick={() => setPage(current - 1)}
+        >
+          <Icon name="chevron-left" size={14} />
           ก่อนหน้า
         </button>
-        <button disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
+        <button
+          type="button"
+          className="ss-btn ss-btn--secondary ss-btn--sm"
+          disabled={current >= pages - 1}
+          onClick={() => setPage(current + 1)}
+        >
           ถัดไป
+          <Icon name="chevron-right" size={14} />
         </button>
       </div>
-    </div>
+    </>
   );
 }

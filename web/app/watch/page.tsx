@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import StockTable from "@/components/StockTable";
 import { useMarkets } from "@/components/useScan";
-import { fmtDate, loadScan, stockHref, type Row, type Stage } from "@/lib/data";
+import { StarButton } from "@/components/WatchStar";
+import { Icon, PageHead, Panel, StatTile } from "@/components/ui";
+import { fmtDate, loadScan, STAGE, stockHref, type Row, type Stage } from "@/lib/data";
 import { decodeList, encodeList, useWatchlist, watchKey, type WatchItem } from "@/lib/watchlist";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -87,7 +89,7 @@ function WatchView() {
     const moved = sinceAdded(r);
     return (
       <span className="note" title={`เพิ่มเมื่อ ${fmtDate(a.at)}`}>
-        {moved ? `ตอนเพิ่มเป็น Stage ${moved.st}` : `เพิ่ม ${fmtDate(a.at)}`}
+        {moved && moved.st ? `ตอนเพิ่มเป็น ${STAGE[moved.st].code}` : `เพิ่ม ${fmtDate(a.at)}`}
       </span>
     );
   };
@@ -95,87 +97,123 @@ function WatchView() {
 
   return (
     <>
-      <h1>Watchlist</h1>
-      <p className="sub">
-        กด ☆ หน้าหุ้นตัวใดก็ได้ (ในตารางสแกนหรือหน้าหุ้น) เพื่อเพิ่ม · รายชื่อเก็บในเบราว์เซอร์นี้เท่านั้น ·
-        แถวสีเหลือง = Stage เปลี่ยนสัปดาห์นี้ หรือต่างจากตอนที่เพิ่ม
-      </p>
-
-      {newOnes.length ? (
-        <div className="panel watchbar" style={{ padding: 12 }}>
-          <span>
-            ลิงก์นี้มีหุ้นที่ยังไม่อยู่ใน watchlist {newOnes.length} ตัว:{" "}
-            {newOnes
-              .slice(0, 12)
-              .map((x) => x.t)
-              .join(", ")}
-            {newOnes.length > 12 ? " …" : ""}
-          </span>
-          <button onClick={() => watch.addMany(newOnes)}>เพิ่มทั้งหมด</button>
-        </div>
-      ) : null}
-
-      {items.length ? (
-        <div className="watchbar">
-          <button onClick={shareLink}>คัดลอกลิงก์ไปเปิดบนเครื่องอื่น</button>
-          <button
-            onClick={() => {
-              if (confirmClear) {
-                watch.clear();
-                setConfirmClear(false);
-              } else setConfirmClear(true);
-            }}
-            onBlur={() => setConfirmClear(false)}
-          >
-            {confirmClear ? "กดอีกครั้งเพื่อลบทั้งหมด" : "ลบทั้งหมด"}
-          </button>
-          {copied ? <span className="note" style={{ wordBreak: "break-all" }}>{copied}</span> : null}
-        </div>
-      ) : null}
-
-      {!items.length ? (
-        <div className="empty">
-          ยังไม่มีหุ้นใน watchlist · ไปที่ <Link href="/">หน้าสแกน</Link> แล้วกด ☆ หน้าชื่อหุ้น
-        </div>
-      ) : !byKey ? (
-        <div className="empty">กำลังโหลด…</div>
-      ) : (
-        <>
-          <h2>เปลี่ยน Stage สัปดาห์นี้ ({changedNow.length})</h2>
-          <StockTable {...table} rows={changedNow} highlight={() => true} emptyText="สัปดาห์นี้ไม่มีตัวไหนเปลี่ยน Stage" />
-
-          {changedSince.length ? (
+      <PageHead
+        eyebrow="รายการที่เก็บไว้ในเบราว์เซอร์นี้"
+        title="Watchlist"
+        subtitle="กดรูปดาวหน้าหุ้นตัวใดก็ได้ (ในตารางสแกนหรือหน้าหุ้น) เพื่อเพิ่ม · แถวสีเหลือง = สเตจเปลี่ยนสัปดาห์นี้ หรือต่างจากตอนที่เพิ่ม"
+        actions={
+          items.length ? (
             <>
-              <h2>Stage ต่างจากตอนที่เพิ่ม ({changedSince.length})</h2>
-              <StockTable {...table} rows={changedSince} highlight={() => true} />
+              <button type="button" className="ss-btn ss-btn--secondary" onClick={shareLink}>
+                <Icon name="link" />
+                คัดลอกลิงก์ไปเปิดบนเครื่องอื่น
+              </button>
+              <button
+                type="button"
+                className="ss-btn ss-btn--ghost"
+                onClick={() => {
+                  if (confirmClear) {
+                    watch.clear();
+                    setConfirmClear(false);
+                  } else setConfirmClear(true);
+                }}
+                onBlur={() => setConfirmClear(false)}
+              >
+                <Icon name="trash" />
+                {confirmClear ? "กดอีกครั้งเพื่อลบทั้งหมด" : "ลบทั้งหมด"}
+              </button>
             </>
-          ) : null}
+          ) : null
+        }
+      />
 
-          <h2>ทั้งหมด ({rows.length})</h2>
-          <StockTable
-            {...table}
-            rows={rows}
-            initialSort={null}
-            stateKey="watch"
-            highlight={(r) => r.chg || !!sinceAdded(r)}
-          />
+      <div className="ss-page__body">
+        {copied ? (
+          <p className="note" style={{ wordBreak: "break-all" }} role="status">
+            {copied}
+          </p>
+        ) : null}
 
-          {missing.length ? (
-            <p className="sub" style={{ marginTop: 12 }}>
-              ไม่พบในการสแกนล่าสุด {missing.length} ตัว (อาจหยุดซื้อขายหรือดึงข้อมูลไม่ได้):{" "}
-              {missing.map((x, i) => (
-                <span key={watchKey(x.t, x.m)}>
-                  {i ? ", " : ""}
-                  <Link href={stockHref(x.t, x.m)}>{x.t}</Link>{" "}
-                  <button className="star on" title="เอาออก" onClick={() => watch.toggle(x.t, x.m)}>
-                    ★
-                  </button>
-                </span>
-              ))}
-            </p>
-          ) : null}
-        </>
-      )}
+        {newOnes.length ? (
+          <section className="ss-panel ss-panel__body watchbar">
+            <span>
+              ลิงก์นี้มีหุ้นที่ยังไม่อยู่ใน watchlist {newOnes.length} ตัว:{" "}
+              <span className="mono">
+                {newOnes
+                  .slice(0, 12)
+                  .map((x) => x.t)
+                  .join(", ")}
+                {newOnes.length > 12 ? " …" : ""}
+              </span>
+            </span>
+            <span className="ss-toolbar__spacer" />
+            <button type="button" className="ss-btn ss-btn--primary" onClick={() => watch.addMany(newOnes)}>
+              <Icon name="plus" />
+              เพิ่มทั้งหมด
+            </button>
+          </section>
+        ) : null}
+
+        {!items.length ? (
+          <div className="ss-panel empty">
+            ยังไม่มีหุ้นใน watchlist · ไปที่ <Link href="/">หน้าสแกน</Link> แล้วกดรูปดาวหน้าชื่อหุ้น
+          </div>
+        ) : !byKey ? (
+          <div className="ss-panel empty">กำลังโหลด…</div>
+        ) : (
+          <>
+            <div className="ss-grid ss-grid--4">
+              <StatTile label="หุ้นใน watchlist" value={items.length.toLocaleString()} />
+              {([2, 4] as Stage[]).map((s) => (
+                  <StatTile
+                    key={s}
+                    stage={s}
+                    label={`${STAGE[s].code} · ${STAGE[s].th}`}
+                    value={rows.filter((r) => r.st === s).length.toLocaleString()}
+                  />
+                ))}
+              <StatTile label="เปลี่ยนสเตจสัปดาห์นี้" value={changedNow.length.toLocaleString()} />
+            </div>
+
+            <Panel flush title={`เปลี่ยนสเตจสัปดาห์นี้ (${changedNow.length})`}>
+              <StockTable {...table} rows={changedNow} highlight={() => true} emptyText="สัปดาห์นี้ไม่มีตัวไหนเปลี่ยนสเตจ" />
+            </Panel>
+
+            {changedSince.length ? (
+              <Panel flush title={`สเตจต่างจากตอนที่เพิ่ม (${changedSince.length})`}>
+                <StockTable {...table} rows={changedSince} highlight={() => true} />
+              </Panel>
+            ) : null}
+
+            <Panel
+              flush
+              title={`ทั้งหมด (${rows.length})`}
+              footer={
+                missing.length ? (
+                  <>
+                    ไม่พบในการสแกนล่าสุด {missing.length} ตัว (อาจหยุดซื้อขายหรือดึงข้อมูลไม่ได้):{" "}
+                    {missing.map((x, i) => (
+                      <span key={watchKey(x.t, x.m)}>
+                        {i ? ", " : ""}
+                        <Link href={stockHref(x.t, x.m)}>{x.t}</Link>{" "}
+                        <StarButton t={x.t} on onToggle={() => watch.toggle(x.t, x.m)} />
+                      </span>
+                    ))}
+                  </>
+                ) : undefined
+              }
+            >
+              <StockTable
+                {...table}
+                rows={rows}
+                initialSort={null}
+                stateKey="watch"
+                highlight={(r) => r.chg || !!sinceAdded(r)}
+              />
+            </Panel>
+          </>
+        )}
+      </div>
     </>
   );
 }

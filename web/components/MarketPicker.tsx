@@ -20,6 +20,7 @@ export default function MarketPicker({ markets, value }: { markets: MarketInfo[]
       <label>
         <span className="sr-only">ตลาด</span>
         <select
+          className="ss-select"
           aria-label="ตลาด"
           value={value}
           onChange={(e) => router.push(e.target.value === "us" ? path : `${path}?m=${e.target.value}`)}
@@ -37,9 +38,9 @@ export default function MarketPicker({ markets, value }: { markets: MarketInfo[]
         </select>
       </label>
       {current ? (
-        <span className="sub">
+        <span className="note">
           RS เทียบ {current.benchmark_name}
-          {current.as_of ? ` · สัปดาห์ที่ปิด ${fmtDate(current.as_of)}` : ""}
+          {current.as_of ? ` · ปิดตลาด ${fmtDate(current.as_of)}` : ""}
         </span>
       ) : null}
     </div>

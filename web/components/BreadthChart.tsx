@@ -2,28 +2,30 @@
 
 import { useEffect, useRef } from "react";
 import { ColorType, createChart, LineSeries, type Time } from "lightweight-charts";
+import { cssVar, useTheme } from "@/lib/theme";
 import type { Scan } from "@/lib/data";
 
 /** Share of stocks in each stage, week by week (percent of stocks with a stage). */
 export default function BreadthChart({ history }: { history: Scan["market"]["history"] }) {
   const ref = useRef<HTMLDivElement>(null);
+  const theme = useTheme();
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const css = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const css = cssVar;
     const chart = createChart(el, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--muted") },
-      grid: { vertLines: { visible: false }, horzLines: { color: css("--border") } },
-      rightPriceScale: { borderColor: css("--border") },
-      timeScale: { borderColor: css("--border") },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--ink-muted"), fontFamily: css("--font-mono") || "monospace" },
+      grid: { vertLines: { visible: false }, horzLines: { color: css("--line") } },
+      rightPriceScale: { borderColor: css("--line") },
+      timeScale: { borderColor: css("--line") },
     });
     [1, 2, 3, 4].forEach((s) => {
       const line = chart.addSeries(LineSeries, {
-        color: css(`--s${s}`),
+        color: css(`--stage-${s}`),
         lineWidth: 2,
-        title: `Stage ${s}`,
+        title: `S${s}`,
         priceFormat: { type: "custom", formatter: (v: number) => `${v.toFixed(0)}%` },
       });
       line.setData(
@@ -35,7 +37,7 @@ export default function BreadthChart({ history }: { history: Scan["market"]["his
     });
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [history]);
+  }, [history, theme]);
 
   return <div ref={ref} style={{ width: "100%", height: 300 }} />;
 }

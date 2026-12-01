@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fmtDate, loadScan } from "@/lib/data";
+import { setTheme, useTheme } from "@/lib/theme";
 import { useWatchlist } from "@/lib/watchlist";
+import { Icon } from "./ui";
 
 const LINKS = [
   { href: "/", label: "สแกนหุ้น" },
@@ -25,6 +27,22 @@ export function daysSince(generated: string, now = Date.now()): number | null {
   return Math.floor((now - t) / 86_400_000);
 }
 
+function ThemeToggle() {
+  const theme = useTheme();
+  const next = theme === "dark" ? "light" : "dark";
+  return (
+    <button
+      type="button"
+      className="ss-btn ss-btn--ghost ss-btn--sm ss-btn--icon"
+      onClick={() => setTheme(next)}
+      title={next === "light" ? "เปลี่ยนเป็นธีมสว่าง" : "เปลี่ยนเป็นธีมมืด"}
+      aria-label={next === "light" ? "เปลี่ยนเป็นธีมสว่าง" : "เปลี่ยนเป็นธีมมืด"}
+    >
+      <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
+    </button>
+  );
+}
+
 export default function Nav() {
   const path = usePathname();
   const [asOf, setAsOf] = useState<string | null>(null);
@@ -40,22 +58,32 @@ export default function Nav() {
   }, []);
   return (
     <>
-      <header className="top">
-        <Link href="/" className="brand">
+      <header className="ss-header">
+        <Link href="/" className="ss-header__brand">
           Stage Scanner
         </Link>
-        <nav className="nav">
+        <nav className="ss-header__nav" aria-label="เมนูหลัก">
           {LINKS.map((l) => {
             const active = l.href === "/" ? path === "/" : path.startsWith(l.href.replace(/\/$/, ""));
             return (
-              <Link key={l.href} href={l.href} className={active ? "active" : ""}>
+              <Link
+                key={l.href}
+                href={l.href}
+                className="ss-header__link"
+                aria-current={active ? "page" : undefined}
+              >
                 {l.label}
-                {l.href === "/watch/" && watch.items.length ? ` (${watch.items.length})` : ""}
+                {l.href === "/watch/" && watch.items.length ? (
+                  <span className="ss-header__count">{watch.items.length}</span>
+                ) : null}
               </Link>
             );
           })}
         </nav>
-        <span className="asof">{asOf ? `ข้อมูลสัปดาห์ที่ปิด ${fmtDate(asOf)}` : ""}</span>
+        <div className="ss-header__right">
+          {asOf ? <span className="ss-header__asof">ปิดตลาด {fmtDate(asOf)}</span> : null}
+          <ThemeToggle />
+        </div>
       </header>
       {age !== null && age > STALE_DAYS ? (
         <div className="stale" role="alert">

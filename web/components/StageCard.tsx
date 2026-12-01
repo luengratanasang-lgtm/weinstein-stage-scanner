@@ -2,9 +2,9 @@
 // own rules (scanner/stages.py), why the stock is in it. Plain rules, no AI.
 
 import { fmtDate, fmtNum, fmtPrice, STAGE, type Row, type Series, type Stage } from "@/lib/data";
+import { Panel, RuleChecklist, type Rule } from "./ui";
 
 type Tone = "good" | "warn" | "bad" | "info";
-const TONE: Record<Tone, string> = { good: "var(--s2)", warn: "var(--s3)", bad: "var(--s4)", info: "var(--s1)" };
 
 const ACTION: Record<Stage, string> = {
   1: "เฝ้าดู รอ breakout",
@@ -13,11 +13,6 @@ const ACTION: Record<Stage, string> = {
   4: "หลีกเลี่ยง",
 };
 
-interface Check {
-  label: string;
-  value: string;
-  pass: boolean | null;
-}
 
 /** Parameters written by the scanner into scan.json, with the scanner's defaults. */
 export interface StageParams {
@@ -88,7 +83,7 @@ function CycleGlyph({ stage }: { stage: Stage }) {
           key={s}
           d={d}
           fill="none"
-          stroke={`var(--s${s})`}
+          stroke={`var(--stage-${s})`}
           strokeWidth={s === stage ? 5 : 2}
           strokeLinecap="round"
           opacity={s === stage ? 1 : 0.35}
@@ -113,10 +108,10 @@ export default function StageCard({
   const stage = row.st;
   if (!stage) {
     return (
-      <div className="panel stagecard">
-        <div className="stagename">ยังไม่มี Stage</div>
+      <Panel title="สเตจตอนนี้">
+        <div className="stagebox__name">ยังไม่มีสเตจ</div>
         <p className="note">ข้อมูลราคายังไม่พอคำนวณ MA{P.ma_weeks} สัปดาห์และความชัน</p>
-      </div>
+      </Panel>
     );
   }
   const info = STAGE[stage];
@@ -191,67 +186,74 @@ export default function StageCard({
     why.push({ tone: "bad", text: "ตามหลัก Weinstein ไม่ควรซื้อหรือถือหุ้นใน Stage 4" });
   }
 
-  const checks: Check[] = [
-    { label: `ราคาเหนือ MA${P.ma_weeks}`, value: `${fmtNum(row.d, 1, true)}%`, pass: row.d === null ? null : above },
+  const rules: Rule[] = [
     {
-      label: `MA${P.ma_weeks} ชี้ขึ้น (> +${P.flat_slope_pct}% ใน ${P.slope_weeks} สัปดาห์)`,
-      value: `${fmtNum(slope, 2, true)}% ${trendTh}`,
-      pass: trend === null ? null : trend === "up" ? true : trend === "down" ? false : null,
+      id: "above",
+      label: `ราคาปิดอยู่เหนือ MA ${P.ma_weeks} สัปดาห์`,
+      detail: "ราคาปิดล่าสุดเทียบค่าเฉลี่ย",
+      value: `${fmtNum(row.d, 1, true)}%`,
+      pass: row.d === null ? null : above,
     },
     {
-      label: `เหนือแนวต้าน (high ${P.base_weeks} สัปดาห์ก่อน)`,
-      value: levels.hi !== null ? fmtPrice(levels.hi) : "–",
+      id: "slope",
+      label: `MA ${P.ma_weeks} สัปดาห์ชันขึ้น`,
+      detail: `เปลี่ยนไป > +${P.flat_slope_pct}% ใน ${P.slope_weeks} สัปดาห์ (แบน = ±${P.flat_slope_pct}%)`,
+      value: `${fmtNum(slope, 2, true)}% ${trendTh}`,
+      pass: trend === null ? null : trend === "up" ? true : trend === "down" ? false : null,
+      neutral: trend === "flat" ? "แบน" : undefined,
+    },
+    {
+      id: "resist",
+      label: "เหนือแนวต้าน",
+      detail: `ราคาปิด > high ${P.base_weeks} สัปดาห์ก่อนหน้า`,
+      value: levels.hi !== null ? `${fmtPrice(row.c)} vs ${fmtPrice(levels.hi)}` : "–",
       pass: levels.hi === null || row.c === null ? null : row.c > levels.hi,
     },
     {
-      label: `ยืนเหนือแนวรับ (low ${P.base_weeks} สัปดาห์ก่อน)`,
-      value: levels.lo !== null ? fmtPrice(levels.lo) : "–",
+      id: "support",
+      label: "ยืนเหนือแนวรับ",
+      detail: `ราคาปิด ≥ low ${P.base_weeks} สัปดาห์ก่อนหน้า`,
+      value: levels.lo !== null ? `${fmtPrice(row.c)} vs ${fmtPrice(levels.lo)}` : "–",
       pass: levels.lo === null || row.c === null ? null : row.c >= levels.lo,
     },
     {
-      label: `Mansfield RS เทียบ ${indexName}`,
+      id: "rs",
+      label: "แข็งแกร่งกว่าตลาด",
+      detail: `Mansfield RS เทียบ ${indexName} > 0`,
       value: fmtNum(row.rs, 1, true),
       pass: row.rs === null ? null : row.rs > 0,
     },
     {
-      label: `วอลุ่มเทียบเฉลี่ย ${P.volume_avg_weeks} สัปดาห์`,
+      id: "volume",
+      label: "วอลุ่มสูงกว่าเฉลี่ย",
+      detail: `วอลุ่มสัปดาห์นี้ ≥ ค่าเฉลี่ย ${P.volume_avg_weeks} สัปดาห์ก่อน`,
       value: `${fmtNum(row.vr, 1)}×`,
       pass: row.vr === null ? null : row.vr >= 1,
     },
   ];
 
   return (
-    <div className="panel stagecard" style={{ borderLeftColor: info.color }}>
-      <div className="stagehead">
-        <div className="stagename" style={{ color: info.color }}>
-          Stage {stage}
-          <span>{info.th}</span>
+    <Panel title="สเตจตอนนี้" subtitle="ทุกข้อคำนวณจากราคาปิดรายสัปดาห์ด้วยกฎตายตัว">
+      <div className="stagebox__head">
+        <div className="stagebox__name" style={{ color: info.color }}>
+          <span className="ss-stage__code">{info.code}</span>
+          {info.th}
         </div>
         <CycleGlyph stage={stage} />
       </div>
-      <div>
-        อยู่ใน Stage นี้ <b>{row.wk ?? "–"}</b> สัปดาห์
+      <p className="stagebox__meta">
+        อยู่ในสเตจนี้ <b className="mono">{row.wk ?? "–"}</b> สัปดาห์
         {startKnown && startDate ? ` (ตั้งแต่ ${fmtDate(startDate)})` : ""} · แนวทางตาม Weinstein: <b>{ACTION[stage]}</b>
-      </div>
+      </p>
       <ul className="whylist">
         {why.map((n) => (
           <li key={n.text}>
-            <i style={{ background: TONE[n.tone] }} />
+            <i className={`tone-${n.tone}`} aria-hidden />
             <span>{n.text}</span>
           </li>
         ))}
       </ul>
-      <table className="checks">
-        <tbody>
-          {checks.map((c) => (
-            <tr key={c.label}>
-              <td className={c.pass === null ? "na" : c.pass ? "ok" : "bad"}>{c.pass === null ? "–" : c.pass ? "✓" : "✗"}</td>
-              <td className="l">{c.label}</td>
-              <td>{c.value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+      <RuleChecklist rules={rules} caption="เงื่อนไขฝั่งขาขึ้นที่ผ่าน" />
+    </Panel>
   );
 }

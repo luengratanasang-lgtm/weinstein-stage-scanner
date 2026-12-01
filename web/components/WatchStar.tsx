@@ -2,8 +2,9 @@
 
 import type { Stage } from "@/lib/data";
 import { useWatchlist } from "@/lib/watchlist";
+import { Icon } from "./ui";
 
-/** ☆ / ★ button; the caller owns the watchlist state (one hook for a whole table). */
+/** Star toggle in a table row; the caller owns the watchlist state (one hook for a whole table). */
 export function StarButton({ t, on, onToggle }: { t: string; on: boolean; onToggle: () => void }) {
   return (
     <button
@@ -17,13 +18,27 @@ export function StarButton({ t, on, onToggle }: { t: string; on: boolean; onTogg
         onToggle();
       }}
     >
-      {on ? "★" : "☆"}
+      <Icon name="star" size={16} />
     </button>
   );
 }
 
-/** Stand-alone star for one stock. */
+/** Button for one stock's page: "เพิ่มใน Watchlist" / "อยู่ใน Watchlist". */
 export default function WatchStar({ t, m = "us", st = null }: { t: string; m?: string; st?: Stage | null }) {
   const { has, toggle } = useWatchlist();
-  return <StarButton t={t} on={has(t, m)} onToggle={() => toggle(t, m, st)} />;
+  const on = has(t, m);
+  return (
+    <button
+      type="button"
+      className={`ss-btn ss-btn--secondary${on ? " is-on" : ""}`}
+      aria-pressed={on}
+      title={on ? `เอา ${t} ออกจาก watchlist` : `เพิ่ม ${t} เข้า watchlist`}
+      onClick={() => toggle(t, m, st)}
+    >
+      <span className="star-ico" aria-hidden>
+        <Icon name="star" size={16} />
+      </span>
+      {on ? "อยู่ใน Watchlist" : "เพิ่มใน Watchlist"}
+    </button>
+  );
 }
